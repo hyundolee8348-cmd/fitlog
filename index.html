@@ -229,6 +229,30 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:9px;
 .live{margin-top:8px}.live>div{background:var(--soft);border-radius:14px;margin-bottom:6px;overflow:hidden}
 .live iframe{display:block;width:100%;height:72px;border:0}
 .market>a{grid-column:1/-1;display:block;background:var(--soft);border-radius:16px;padding:10px 12px;color:inherit;text-decoration:none}
+.market>button{display:block;min-width:0;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit}
+button.spread{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--text);font:inherit}
+.spread .more{display:block;font-size:12px;font-weight:600;color:var(--accent);margin:-4px 0 10px}
+.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
+.hchips button{flex:1 0 auto;padding:8px 10px;font-size:13px;min-height:36px}
+.hchips button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+#histDlg svg{display:block;width:100%;height:auto;touch-action:pan-y;font-size:10px;fill:var(--muted)}
+#histDlg .read{font-variant-numeric:tabular-nums;min-height:44px}
+#histDlg .read b{font-size:22px}
+#histDlg table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#histDlg td,#histDlg th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right}
+#histDlg td:first-child,#histDlg th:first-child{text-align:left}
+#histDlg summary{padding:10px 0;font-weight:600}
+.xi{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--c);flex:none;vertical-align:middle;margin-right:7px}
+.xi svg,#v-stats .xi svg,.quick .xi svg{width:18px;height:18px;margin:0;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.quick button::before{display:none}
+.quick .xi{display:grid;width:38px;height:38px;border-radius:12px;margin:0 auto 6px}.quick .xi svg{width:25px;height:25px}
+.quick button{border-radius:18px;line-height:1.3}
+.wrow{align-items:center}.wrow::before{display:none}.wrow .xi{margin-right:0}.wrow.none .xi{opacity:.4}
+.week dt .xi{display:grid;margin:0 auto 4px}
+.item .tic{display:flex;flex-direction:column;align-items:center;gap:3px;width:58px;flex:none}.item .tic .xi{width:34px;height:34px;border-radius:10px;margin:0}.item .tic .xi svg{width:22px;height:22px}.item .tic .badge{border:0;padding:0;font-size:11px}.item .tic+div{flex:1;min-width:0}
+#v-stats .seg button[data-stat]{line-height:1.3;padding:7px 2px;border-radius:16px}#v-stats .seg button[data-stat] .xi{display:grid;margin:0 auto 3px}
+#v-stats .seg:first-child{border-radius:20px}
+#v-stats .tile .xi{display:grid;margin:0 0 6px}
 .market>a small::after{content:" · 눌러서 네이버에서 보기 ›";color:var(--accent);font-weight:600}
 </style>
 </head>
@@ -312,6 +336,7 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:9px;
 </main>
 <dialog id="dlg"></dialog>
 <dialog id="lifeDlg"></dialog>
+<dialog id="histDlg" aria-label="지표 히스토리"></dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="upFile" multiple hidden>
 <div id="tip"></div>
@@ -331,6 +356,29 @@ const clock=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%360
 const paceStr=(sec,km)=>{if(!(sec>0&&km>0))return'-';const p=Math.round(sec/km);return `${Math.floor(p/60)}'${pad(p%60)}"`};
 const comma=n=>Math.round(n).toLocaleString('ko-KR');
 const TYPES={run:'러닝',walk:'걷기',bike:'실내자전거',weight:'웨이트'};
+// 선 아이콘: 운동 종류와 지표
+const ICON={
+  run:'M14 3.5a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6M6 11l4-3 4 1 2 4h3M12 9l-2 6 4 3v4M10 15l-2 4H4',
+  walk:'M12.5 3a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6M12 8.5l-1 6 3 3 1 4M11 14.5l-3 6.5M12 9.5l3 3h3M11 9.5l-3 2v3',
+  bike:'M6 14a4 4 0 100 8 4 4 0 000-8M18 14a4 4 0 100 8 4 4 0 000-8M6 18l4-8h6l2 8M10 10l3 8M8 7h4M16 10l-1-4h3',
+  weight:'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
+  cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  flame:'M12 3c1 4 6 5 6 11a6 6 0 01-12 0c0-3 2-4 3-7 1 1 2 2 2 4 1-2 2-5 1-8',
+  bolt:'M13 3L5 14h6l-1 7 9-12h-6z',
+  clock:'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2',
+  route:'M6 19a2 2 0 100-4 2 2 0 000 4M18 9a2 2 0 100-4 2 2 0 000 4M8 17h8a3 3 0 000-6H9a3 3 0 010-6h7',
+  gauge:'M4 18a8 8 0 1116 0M12 18l4-6',
+  pause:'M9 5v14M15 5v14',
+  heart:'M12 20C5 15 3 12 3 9a4.5 4.5 0 019-1 4.5 4.5 0 019 1c0 3-2 6-9 11z',
+  scale:'M5 4h14v16H5zM8 9a5 5 0 018 0M12 11l2-3',
+  target:'M12 3a9 9 0 100 18 9 9 0 000-18M12 8a4 4 0 100 8 4 4 0 000-8M12 12h.01',
+  trophy:'M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8',
+  chart:'M5 20V11M12 20V4M19 20v-7',
+  list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'
+};
+const ic=(k,c)=>`<span class="xi" style="--c:${c||(TYPES[k]?`var(--c-${k})`:'var(--accent)')}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg></span>`;
+const iconFor=t=>{const k=Object.keys(TYPES).find(k=>t.startsWith(TYPES[k]+' ·'));if(k)return k;
+  return [[/횟수|운동일/,'cal'],[/칼로리/,'flame'],[/심박/,'heart'],[/체중/,'scale'],[/페이스|속도/,'gauge'],[/휴식/,'pause'],[/볼륨|1RM|세트|파워/,'weight'],[/시간/,'clock'],[/거리|보폭/,'route'],[/최고 기록/,'trophy']].find(x=>x[0].test(t))?.[1]||'chart'};
 const SHORT={run:'러',walk:'걷',bike:'자',weight:'웨'};
 const COND=['','😫 매우 나쁨','🙁 나쁨','😐 보통','🙂 좋음','😄 최상'];
 const PARTS=['가슴','등','어깨','하체','팔','코어','전신','기타'];
@@ -851,16 +899,16 @@ function streak(){
   while(days.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n;
 }
 const summary=r=>r.type==='weight'?`${r.course?r.course+' · ':''}${r.exercises.map(e=>e.name).join(', ')} · 볼륨 ${comma(volume(r))}kg`:`${r.km.toFixed(2)}km · ${clock(r.sec)} · ${paceStr(r.sec,r.km)}/km${r.course?' · '+r.course:''}`;
-const itemHTML=r=>`<button class="item" data-rec="${r.id}"><span class="badge" style="border-color:var(--c-${r.type})">${TYPES[r.type]}</span><div>${esc(r.date.replace('T',' '))}<small>${esc(summary(r))}</small></div><span class="muted">${comma(r.kcal)}kcal</span></button>`;
+const itemHTML=r=>`<button class="item" data-rec="${r.id}"><span class="tic">${ic(r.type)}<span class="badge">${TYPES[r.type]}</span></span><div>${esc(r.date.replace('T',' '))}<small>${esc(summary(r))}</small></div><span class="muted">${comma(r.kcal)}kcal</span></button>`;
 const sorted=()=>[...db.records].sort((a,b)=>b.date.localeCompare(a.date));
 function renderFit(){
   const from=ymd(monday(new Date())),to=ymd(new Date(monday(new Date()).getTime()+6*864e5));
   const wk=db.records.filter(r=>r.date.slice(0,10)>=from&&r.date.slice(0,10)<=to);
   const of=t=>wk.filter(r=>r.type===t),kmOf=t=>of(t).reduce((a,r)=>a+r.km,0);
-  const weekRows=Object.entries(TYPES).map(([t,v])=>{const n=of(t).length;return `<div class="wrow${n?'':' none'}" style="--c:var(--c-${t})"><span>${v}</span><small>${n}회</small><b>${t==='weight'?comma(of(t).reduce((a,r)=>a+volume(r),0))+'<i>kg</i>':kmOf(t).toFixed(1)+'<i>km</i>'}</b></div>`}).join('');
+  const weekRows=Object.entries(TYPES).map(([t,v])=>{const n=of(t).length;return `<div class="wrow${n?'':' none'}" style="--c:var(--c-${t})">${ic(t)}<span>${v}</span><small>${n}회</small><b>${t==='weight'?comma(of(t).reduce((a,r)=>a+volume(r),0))+'<i>kg</i>':kmOf(t).toFixed(1)+'<i>km</i>'}</b></div>`}).join('');
   const strip=['월','화','수','목','금','토','일'].map((d,i)=>{const x=monday(new Date());x.setDate(x.getDate()+i);const key=ymd(x),ts=[...new Set(wk.filter(r=>r.date.startsWith(key)).map(r=>r.type))];return `<button data-day="${key}" class="${key===ymd(new Date())?'today':''}" aria-label="${key} ${ts.map(t=>TYPES[t]).join(', ')||'기록 없음'}"><small>${d}</small><b>${x.getDate()}</b><span class="dots">${ts.map(t=>`<i style="background:var(--c-${t})"></i>`).join('')}</span></button>`}).join('');
   const kcal=wk.reduce((a,r)=>a+r.kcal,0),days=new Set(wk.map(r=>r.date.slice(0,10))).size,g=db.settings.goals;
-  const goal=(t,v,target,u)=>target?`<h3>${t} <span class="muted">${v} / ${target}${u} (${Math.round(v/target*100)}%)</span></h3><div class="bar"><i style="width:${Math.min(100,v/target*100)}%"></i></div>`:'';
+  const goal=(t,v,target,u)=>target?`<h3>${ic(Object.keys(TYPES).find(k=>t.startsWith(TYPES[k]+' '))||iconFor(t))}${t} <span class="muted">${v} / ${target}${u} (${Math.round(v/target*100)}%)</span></h3><div class="bar"><i style="width:${Math.min(100,v/target*100)}%"></i></div>`:'';
   const y=calMonth.getFullYear(),m=calMonth.getMonth(),first=(calMonth.getDay()+6)%7,last=new Date(y,m+1,0).getDate();
   let cells=['월','화','수','목','금','토','일'].map(d=>`<div class="muted" style="min-height:0">${d}</div>`).join('')+'<div></div>'.repeat(first);
   for(let d=1;d<=last;d++){
@@ -868,12 +916,12 @@ function renderFit(){
     cells+=`<button data-day="${key}" class="${key===ymd(new Date())?'today':''}" aria-label="${key} ${types.map(t=>TYPES[t]).join(', ')||'기록 없음'}">${d}<span class="dots">${types.map(t=>`<b style="color:var(--c-${t});font-size:11px">${SHORT[t]}</b>`).join('')}</span></button>`;
   }
   $('#v-fit').innerHTML=`
-  <div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button data-new="${k}" style="--c:var(--c-${k})">${v}</button>`).join('')}</div>
-  <div class="card"><h2>최근 기록</h2>${sorted().slice(0,3).map(itemHTML).join('')||'<p class="muted">아직 기록이 없습니다.</p>'}</div>
-  <div class="card week"><h2>이번 주 <span class="muted">${+from.slice(5,7)}/${+from.slice(8)} ~ ${+to.slice(5,7)}/${+to.slice(8)}</span></h2>${!wk.length&&db.records.length?`<p class="muted">이번 주 기록이 없어 0으로 표시됩니다. 지난 기록은 통계와 내역에서 볼 수 있습니다.</p>`:''}<div class="strip">${strip}</div>${weekRows}
-    <dl><div><dt>운동일</dt><dd>${days}일</dd></div><div><dt>칼로리</dt><dd>${comma(kcal)}</dd></div><div><dt>연속 기록</dt><dd>${streak()}일</dd></div></dl></div>
+  <div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button data-new="${k}">${ic(k)}${v}</button>`).join('')}</div>
+  <div class="card"><h2>${ic('list')}최근 기록</h2>${sorted().slice(0,3).map(itemHTML).join('')||'<p class="muted">아직 기록이 없습니다.</p>'}</div>
+  <div class="card week"><h2>${ic('cal')}이번 주 <span class="muted">${+from.slice(5,7)}/${+from.slice(8)} ~ ${+to.slice(5,7)}/${+to.slice(8)}</span></h2>${!wk.length&&db.records.length?`<p class="muted">이번 주 기록이 없어 0으로 표시됩니다. 지난 기록은 통계와 내역에서 볼 수 있습니다.</p>`:''}<div class="strip">${strip}</div>${weekRows}
+    <dl><div><dt>${ic('cal')}운동일</dt><dd>${days}일</dd></div><div><dt>${ic('flame','#d9731a')}칼로리</dt><dd>${comma(kcal)}</dd></div><div><dt>${ic('bolt','#b8860b')}연속 기록</dt><dd>${streak()}일</dd></div></dl></div>
   <div class="cols"><div>
-    <div class="card"><h2>주간 목표</h2>${goal('운동일',days,g.count,'일')}${goal('러닝 거리',+kmOf('run').toFixed(1),g.km,'km')}${goal('걷기 거리',+kmOf('walk').toFixed(1),g.walkKm,'km')}${goal('실내자전거 거리',+kmOf('bike').toFixed(1),g.bikeKm,'km')}${goal('칼로리',kcal,g.kcal,'kcal')||''}</div>
+    <div class="card"><h2>${ic('target')}주간 목표</h2>${goal('운동일',days,g.count,'일')}${goal('러닝 거리',+kmOf('run').toFixed(1),g.km,'km')}${goal('걷기 거리',+kmOf('walk').toFixed(1),g.walkKm,'km')}${goal('실내자전거 거리',+kmOf('bike').toFixed(1),g.bikeKm,'km')}${goal('칼로리',kcal,g.kcal,'kcal')||''}</div>
   </div><div class="card" style="align-self:start">
     <div class="row between"><button data-month="-1" aria-label="이전 달">‹</button><h2 style="margin:0">${y}년 ${m+1}월</h2><button data-month="1" aria-label="다음 달">›</button></div>
     <div class="cal" style="margin-top:8px">${cells}</div>
@@ -1063,7 +1111,7 @@ function moreHTML(r,byKm){
 /* ---------- 통계 ---------- */
 function chart(title,data,unit,kind='bar',fmt=v=>comma(v)){
   const table=`<details><summary class="muted">표로 보기</summary><table>${data.map(d=>`<tr><td>${esc(d[0])}</td><td>${fmt(d[1])} ${unit}</td></tr>`).join('')}</table></details>`;
-  if(!data.some(d=>d[1]>0))return `<div class="card"><h2>${title}</h2><p class="muted">표시할 데이터가 없습니다.</p></div>`;
+  if(!data.some(d=>d[1]>0))return `<div class="card"><h2>${ic(iconFor(title))}${title}</h2><p class="muted">표시할 데이터가 없습니다.</p></div>`;
   const W=340,H=170,l=40,b=22,t=14,vals=data.map(d=>d[1]);
   let lo=0,hi=Math.max(...vals);
   if(kind==='line'){lo=Math.min(...vals);const m=(hi-lo)*.15||hi*.05;lo=Math.max(0,lo-m);hi+=m}
@@ -1073,7 +1121,7 @@ function chart(title,data,unit,kind='bar',fmt=v=>comma(v)){
   else s+=data.map((d,i)=>{const bw=Math.min(22,step-2),h=H-b-y(d[1]),r=Math.min(4,h,bw/2),X=x(i)-bw/2,Y=y(d[1]);return d[1]>0?`<path fill="var(--accent)" d="M${X} ${H-b}V${Y+r}Q${X} ${Y} ${X+r} ${Y}H${X+bw-r}Q${X+bw} ${Y} ${X+bw} ${Y+r}V${H-b}Z"/>`:''}).join('');
   const every=Math.ceil(data.length/6);
   s+=data.map((d,i)=>((data.length-1-i)%every?'':`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${esc(d[0])}</text>`)+`<rect x="${x(i)-step/2}" y="${t}" width="${step}" height="${H-t-b}" fill="transparent" data-tip="${esc(d[0])} · ${fmt(d[1])} ${unit}"/>`).join('');
-  return `<div class="card"><h2>${title} <span class="muted">(${unit})</span></h2><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${s}</svg>${table}</div>`;
+  return `<div class="card"><h2>${ic(iconFor(title))}${title} <span class="muted">(${unit})</span></h2><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${s}</svg>${table}</div>`;
 }
 let statEx='',statType='all',statSpan='3m';
 const SPANS={'1y':'1년','6m':'6개월','3m':'3개월','4w':'4주','2w':'2주','1w':'1주'};
@@ -1092,7 +1140,7 @@ function sensorStats(from,to){
   if(!hrMax)zones='<p class="muted">설정에 출생 연도를 넣으면 표시됩니다.</p>';
   else{const z=[0,0,0,0,0,0];recent.forEach(r=>zoneTimes(r.g,hrMax,z));if(z.some(v=>v>0))zones=zoneBars(z,`${recent.length}개 활동 합계`)}
   const rows=all.filter(r=>r.avgHr||r.g).slice(-10).reverse();
-  return `<div class="card"><h2>${TYPES[statType]} 가민·센서 분석</h2>
+  return `<div class="card"><h2>${ic(statType)}${TYPES[statType]} 가민·센서 분석</h2>
     ${rows.length?`<div style="overflow-x:auto"><table style="margin-top:8px"><tr><th>날짜</th><th>km</th><th>페이스</th><th>심박</th><th>${unit}</th><th>최고 1km</th></tr>${rows.map(r=>`<tr><td>${r.date.slice(5,10)}</td><td>${r.km.toFixed(2)}</td><td>${paceStr(r.sec,r.km)}</td><td>${r.avgHr||'-'}</td><td>${r.cadence||'-'}</td><td>${bestKm(r)?paceStr(bestKm(r),1):'-'}</td></tr>`).join('')}</table></div>`:'<p class="muted">심박 기록이 있거나 GPX를 업로드한 활동이 없습니다.</p>'}</div>
   <div class="cols">
   ${chart('평균 심박 추이',series(r=>r.avgHr),'bpm','line')}
@@ -1100,7 +1148,7 @@ function sensorStats(from,to){
   ${chart('최고 1km 페이스 추이 (낮을수록 빠름)',series(bestKm),'/km','line',v=>paceStr(v,1))}
   ${chart('심박 1회당 이동거리 (같은 조건에서 높을수록 효율적)',series(r=>r.avgHr&&r.sec?r.km*1000/(r.avgHr*r.sec/60):0),'m','line',v=>v.toFixed(2))}
   ${[['평균 보폭 추이',r=>r.gm?.stride,'m',v=>v.toFixed(2)],['지면 접촉 시간 추이',r=>r.gm?.gct,'ms'],['수직 비율 추이',r=>r.gm?.vratio,'%',v=>v.toFixed(1)],['평균 파워 추이',r=>r.watts,'W'],['유산소 운동 효과 추이',r=>r.gm?.teAer,'',v=>v.toFixed(1)]].map(([t,f,u,fm])=>series(f).length?chart(t,series(f),u,'line',fm):'').join('')}
-  <div class="card"><h2>${SPANS[statSpan]} 심박존</h2>${zones}</div>
+  <div class="card"><h2>${ic('heart')}${SPANS[statSpan]} 심박존</h2>${zones}</div>
   </div>`;
 }
 function renderStats(){
@@ -1109,7 +1157,7 @@ function renderStats(){
   const period=db.records.filter(r=>inSpan(r.date)),recs=period.filter(r=>all||r.type===statType);
   const unitName=statSpan==='1w'||statSpan==='2w'?'일별':statSpan==='4w'||statSpan==='3m'?'주간':'월간';
   const sum=f=>buckets.map(x=>[x.label,recs.filter(r=>r.date.slice(0,10)>=x.a&&r.date.slice(0,10)<=x.b).reduce((a,r)=>a+f(r),0)]),total=f=>recs.reduce((a,r)=>a+f(r),0);
-  const tile=(t,v)=>`<div class="tile"><small>${t}</small><b>${v}</b></div>`;
+  const tile=(t,v)=>`<div class="tile">${ic(iconFor(t))}<small>${t}</small><b>${v}</b></div>`;
   const km=total(r=>r.km),sec=total(r=>r.sec),kcal=total(r=>r.kcal);
   const asc=sorted().reverse().filter(r=>(all||r.type===statType)&&inSpan(r.date));
   const names=[...new Set(recs.flatMap(r=>r.exercises.map(e=>e.name)))].sort();
@@ -1127,8 +1175,8 @@ function renderStats(){
   if(all){
     const bodyMap=new Map();[...db.records].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r=>r.weight&&bodyMap.set(r.date.slice(0,10),r.weight));db.body.forEach(b=>bodyMap.set(b.date,b.kg));
     const body=[...bodyMap].filter(x=>inSpan(x[0])).sort().slice(-30).map(([d,k])=>[d.slice(5),k]);
-    const byType=Object.entries(TYPES).map(([k,v])=>{const l=period.filter(r=>r.type===k);return `<tr><td>${v}</td><td>${l.length}회</td><td>${k==='weight'?'-':l.reduce((a,r)=>a+r.km,0).toFixed(1)+'km'}</td><td>${clock(l.reduce((a,r)=>a+r.sec,0))}</td><td>${comma(l.reduce((a,r)=>a+r.kcal,0))}</td></tr>`}).join('');
-    charts=`<div class="card"><h2>운동별 합계</h2><div style="overflow-x:auto"><table><tr><th>운동</th><th>횟수</th><th>거리</th><th>시간</th><th>kcal</th></tr>${byType}</table></div></div>
+    const byType=Object.entries(TYPES).map(([k,v])=>{const l=period.filter(r=>r.type===k);return `<tr><td style="white-space:nowrap">${ic(k)}${v}</td><td>${l.length}회</td><td>${k==='weight'?'-':l.reduce((a,r)=>a+r.km,0).toFixed(1)+'km'}</td><td>${clock(l.reduce((a,r)=>a+r.sec,0))}</td><td>${comma(l.reduce((a,r)=>a+r.kcal,0))}</td></tr>`}).join('');
+    charts=`<div class="card"><h2>${ic('list')}운동별 합계</h2><div style="overflow-x:auto"><table><tr><th>운동</th><th>횟수</th><th>거리</th><th>시간</th><th>kcal</th></tr>${byType}</table></div></div>
     ${chart(unitName+' 운동 시간',sum(r=>r.sec/60),'분')}${chart(unitName+' 소모 칼로리',sum(r=>r.kcal),'kcal')}
     <div>${chart('체중 변화',body,'kg','line',v=>v.toFixed(1))}<div class="card row"><input id="bw" type="number" min="20" max="400" step="0.1" placeholder="오늘 체중 kg" aria-label="오늘 체중"><button id="bwSave">체중 기록</button></div></div>`;
   }else if(w){
@@ -1143,20 +1191,21 @@ function renderStats(){
     charts=`${chart(unitName+' 거리',sum(r=>r.km),'km','bar',v=>v.toFixed(1))}${chart(unitName+' 소모 칼로리',sum(r=>r.kcal),'kcal')}
     ${statType==='bike'?chart('평균 속도 추이',trend.map(r=>[r.date.slice(5,10),r.km/(r.sec/3600)]),'km/h','line',v=>v.toFixed(1)):chart('평균 페이스 추이 (낮을수록 빠름)',trend.map(r=>[r.date.slice(5,10),r.sec/r.km]),'/km','line',v=>paceStr(v,1))}`;
   }
-  $('#v-stats').innerHTML=`<div class="seg" role="group" aria-label="통계를 볼 운동">${[['all','전체'],...Object.entries(TYPES)].map(([k,v])=>`<button data-stat="${k}" aria-pressed="${statType===k}">${v}</button>`).join('')}</div>
+  $('#v-stats').innerHTML=`<div class="seg" role="group" aria-label="통계를 볼 운동">${[['all','전체'],...Object.entries(TYPES)].map(([k,v])=>`<button data-stat="${k}" aria-pressed="${statType===k}">${ic(k==='all'?'chart':k)}${v}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="통계 기간">${Object.entries(SPANS).map(([k,v])=>`<button data-span="${k}" aria-pressed="${statSpan===k}">${v}</button>`).join('')}</div>
   <p class="muted" style="margin:0 4px 10px">${from.replace(/-/g,'.')} ~ ${to.replace(/-/g,'.')}</p>
   ${recs.length?'':`<div class="card"><p class="muted">이 기간에는 ${all?'':TYPES[statType]+' '}기록이 없습니다. 더 긴 기간을 선택해 보세요.</p></div>`}
   <div class="tiles">${tiles.join('')}</div>
   <div class="cols">${charts}</div>
   ${cardio?sensorStats(from,to):''}
-  <div class="card"><h2>${all?'개인':TYPES[statType]} 최고 기록 <span class="muted">(전체 기간)</span></h2>${pr.length?`<table>${pr.map(p=>`<tr><td>${esc(p[0])}</td><td><b>${p[1]}</b></td><td class="muted">${p[2].slice(0,10)}</td></tr>`).join('')}</table>`:'<p class="muted">기록이 쌓이면 표시됩니다.</p>'}</div>`;
+  <div class="card"><h2>${ic('trophy','#b8860b')}${all?'개인':TYPES[statType]} 최고 기록 <span class="muted">(전체 기간)</span></h2>${pr.length?`<table>${pr.map(p=>`<tr><td>${esc(p[0])}</td><td><b>${p[1]}</b></td><td class="muted">${p[2].slice(0,10)}</td></tr>`).join('')}</table>`:'<p class="muted">기록이 쌓이면 표시됩니다.</p>'}</div>`;
 }
 const vs=$('#v-stats');
 vs.addEventListener('change',e=>{if(e.target.id==='statEx'){statEx=e.target.value;renderStats()}});
 vs.addEventListener('click',e=>{
-  if(e.target.dataset.stat){statType=e.target.dataset.stat;return renderStats()}
-  if(e.target.dataset.span){statSpan=e.target.dataset.span;return renderStats()}
+  const d=e.target.closest('button')?.dataset||{};
+  if(d.stat){statType=d.stat;return renderStats()}
+  if(d.span){statSpan=d.span;return renderStats()}
   if(e.target.id!=='bwSave')return;const kg=num($('#bw').value);
   if(kg<20||kg>400)return toast('체중을 확인하세요 (20~400kg).');
   const date=ymd(new Date());db.body=db.body.filter(b=>b.date!==date).concat({date,kg});db.profile.weight=kg;save();renderStats();toast('체중을 기록했습니다.');
@@ -1664,21 +1713,22 @@ function marketHTML(){
   const m=db.market,unit=k=>k.startsWith('us')?'%':'';
   const cell=([k,name])=>{
     const x=m[k];
-    if(!x)return `<div><small>${name}</small><b>-</b><em>${k==='fx'?'불러오는 중이거나 미입력':'미입력'}</em></div>`;
+    if(!x)return `<small>${name}</small><b>-</b><em>${k==='fx'?'불러오는 중이거나 미입력':'미입력'}</em>`;
     const diff=x.prev?x.v-x.prev:0,old=-dayDiff(x.date);
-    return `<div><small>${name}</small><b>${fix(x.v)}${unit(k)}</b><em>${diff?`<span class="${diff>0?'up':'down'}">${diff>0?'▲':'▼'}${fix(Math.abs(diff))}</span> `:''}<span class="${old>5?'stale':''}">${md(x.date)}${old>5?' 오래됨':''}</span></em></div>`;
+    return `<small>${name}</small><b>${fix(x.v)}${unit(k)}</b><em>${diff?`<span class="${diff>0?'up':'down'}">${diff>0?'▲':'▼'}${fix(Math.abs(diff))}</span> `:''}<span class="${old>5?'stale':''}">${md(x.date)}${old>5?' 오래됨':''}</span></em>`;
   };
   let spread='<p class="muted">10년물과 2년물 금리를 넣으면 역전까지 남은 폭을 계산합니다.</p>';
   if(m.us10&&m.us2){
     const g=Math.round((m.us10.v-m.us2.v)*100),pos=50+Math.max(-100,Math.min(100,g))/2;
-    spread=`<div class="spread"><div class="row between"><span>10년−2년 스프레드</span><b class="${g<=0?'up':''}">${g>0?'+':''}${fix(g/100)}%p</b></div>
+    spread=`<button type="button" class="spread" data-hist="spread"><div class="row between"><span>10년−2년 스프레드</span><b class="${g<=0?'up':''}">${g>0?'+':''}${fix(g/100)}%p</b></div>
       <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div>
       <div class="row between muted"><span>역전</span><span>0</span><span>정상</span></div>
-      <p>${g>0?`정상 구간. <b>${g}bp</b> 더 줄면 역전됩니다.`:g<0?`<b class="up">역전 중.</b> ${-g}bp 올라야 해소됩니다.`:'<b>0bp</b>, 역전 경계입니다.'}${m.us10.date!==m.us2.date?' <span class="muted">(두 금리의 기준일이 다릅니다)</span>':''}</p></div>`;
+      <p>${g>0?`정상 구간. <b>${g}bp</b> 더 줄면 역전됩니다.`:g<0?`<b class="up">역전 중.</b> ${-g}bp 올라야 해소됩니다.`:'<b>0bp</b>, 역전 경계입니다.'}${m.us10.date!==m.us2.date?' <span class="muted">(두 금리의 기준일이 다릅니다)</span>':''}</p><span class="more">눌러서 기간별 히스토리 보기 ›</span></button>`;
   }
-  const wrap=m=>{const h=cell(m);return m[0]==='kospi'?`<a href="${NAVER_KOSPI}" target="_blank" rel="noopener">${h.slice(5,-6)}</a>`:h};
+  const wrap=m=>m[0]==='kospi'?`<a href="${NAVER_KOSPI}" target="_blank" rel="noopener">${cell(m)}</a>`:`<button type="button" data-hist="${m[0]}">${cell(m)}</button>`;
   return `<div class="market">${MKT.map(wrap).join('')}</div>${spread}
     <div class="row mkbtn"><button data-mkt="edit">지표 입력</button><button data-mkt="fx">새로고침</button></div>
+    <div class="row mkbtn"><button data-hist="spread">금리·환율·지수 히스토리</button></div>
     <div class="row mkbtn"><button data-mkt="live" aria-expanded="${liveOn}">${liveOn?'실시간 시세 닫기':'실시간 환율·나스닥100 보기'}</button></div>${liveHTML()}
     <p class="muted src">${autoOn?'하루 두 번 자동 수집한 종가·기준환율입니다(실시간 아님). 확인: ':'환율만 자동(Frankfurter 기준환율, 실시간 아님). 나머지는 확인 후 입력: '}${MKT.filter(x=>x[3]).map(x=>`<a href="${x[3]}" target="_blank" rel="noopener">${x[0]==='us10'?'미 국채':x[1]}</a>`).join(' · ')}</p>`;
 }
@@ -1750,6 +1800,107 @@ function saveMarket(data){
   if(commit(()=>filled.forEach(([k])=>setMarket(k,num(data[k]),data.date)),'지표를 저장했습니다.'))$('#lifeDlg').close();
 }
 
+/* 지표 히스토리: 자동 수집한 history.json을 눌렀을 때만 읽는다 */
+const HIST=[['spread','스프레드','%p'],['us10','10년물','%'],['us2','2년물','%'],['fx','원/달러','원'],['nasdaq','나스닥',''],['kospi','코스피','']];
+const RANGES=[['1개월',1],['3개월',3],['1년',12],['5년',60],['10년',120],['전체',0]];
+let histData=null,hKey='spread',hMonths=12,hBusy=false;
+async function openHist(key){
+  hKey=key;
+  const d=$('#histDlg');if(!d.open)d.showModal();
+  drawHist();
+  if(histData||hBusy||!location.protocol.startsWith('http'))return;
+  hBusy=true;drawHist();
+  try{
+    const res=await fetch('history.json',{cache:'no-cache'});
+    if(!res.ok)throw 0;
+    const raw=(await res.json()).series||{},out={};
+    for(const [k] of HIST)if(Array.isArray(raw[k]))out[k]=raw[k].filter(r=>Array.isArray(r)&&isDate(r[0])&&Number.isFinite(r[1])).sort((a,b)=>a[0]<b[0]?-1:1);
+    histData=out;
+  }catch(e){}
+  hBusy=false;if(d.open)drawHist();
+}
+function histSeries(key){
+  if(!histData)return [];
+  if(key!=='spread')return histData[key]||[];
+  const two=new Map(histData.us2||[]);
+  return (histData.us10||[]).filter(r=>two.has(r[0])).map(([d,v])=>[d,Math.round((v-two.get(d))*100)/100]);
+}
+function inversions(s){
+  const out=[];let cur=null,last=-1;
+  s.forEach(([d,v],i)=>{
+    if(v>=0)return;
+    // 20거래일 안에 다시 역전되면 같은 구간으로 본다
+    if(cur&&i-last<=20){cur.to=d;cur.min=Math.min(cur.min,v)}else out.push(cur={from:d,to:d,min:v,days:0});
+    cur.days++;last=i;cur.open=i>s.length-2;
+  });
+  return out.filter(x=>x.days>=5);
+}
+function drawHist(){
+  const [,name,unit]=HIST.find(x=>x[0]===hKey),box=$('#histDlg');
+  const chips=(list,attr,cur)=>`<div class="hchips">${list.map(([v,t])=>`<button type="button" ${attr}="${v}" aria-pressed="${v==cur}">${t}</button>`).join('')}</div>`;
+  const head=`<div class="row between"><h2>${name} 히스토리</h2><button type="button" data-x-close>닫기</button></div>
+    ${chips(HIST.map(x=>[x[0],x[1]]),'data-h',hKey)}${chips(RANGES.map(x=>[x[1],x[0]]),'data-r',hMonths)}`;
+  const all=histSeries(hKey);
+  if(all.length<2){
+    const why=!location.protocol.startsWith('http')?'웹 주소로 열었을 때 볼 수 있습니다.':hBusy?'불러오는 중입니다…':
+      !histData?'과거 데이터 파일이 아직 없습니다. GitHub에 새 fetch_market.py를 올리고 Actions가 끝난 뒤 다시 열어 주세요.':
+      hKey==='kospi'?'코스피는 GitHub에 ECOS_KEY를 등록하면 수집됩니다.':hKey==='nasdaq'?'나스닥은 GitHub에 FRED_KEY를 등록하면 수집됩니다.':'이 지표의 과거 데이터가 아직 없습니다.';
+    box.innerHTML=head+`<p class="muted">${why}</p>`;return;
+  }
+  let from='';
+  if(hMonths){const [y,m,d]=all.at(-1)[0].split('-').map(Number);from=new Date(Date.UTC(y,m-1-hMonths,d)).toISOString().slice(0,10)}
+  const s=all.filter(r=>r[0]>=from);
+  if(s.length<2){box.innerHTML=head+'<p class="muted">이 기간에는 데이터가 부족합니다.</p>';return}
+  const show=v=>fix(v)+unit,t=r=>Date.parse(r[0]),dot=d=>d.replaceAll('-','.');
+  const lo=s.reduce((a,r)=>r[1]<a[1]?r:a),hi=s.reduce((a,r)=>r[1]>a[1]?r:a),diff=s.at(-1)[1]-s[0][1];
+  let min=lo[1],max=hi[1];if(hKey==='spread'){min=Math.min(min,0);max=Math.max(max,0)}
+  const pad=(max-min||Math.abs(max)||1)*.08;min-=pad;max+=pad;
+  const W=340,H=200,L=44,R=6,T=6,B=18,t0=t(s[0]),t1=t(s.at(-1));
+  const X=v=>L+(v-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(max-v)/(max-min)*(H-T-B);
+  // 점이 많으면 구간별 최저·최고만 남겨 모양을 유지한다
+  let pts=s;
+  if(s.length>600){const n=Math.ceil(s.length/300);pts=[];for(let i=0;i<s.length;i+=n){const g=s.slice(i,i+n),a=g.reduce((p,r)=>r[1]<p[1]?r:p),b=g.reduce((p,r)=>r[1]>p[1]?r:p);pts.push(...(a===b?[a]:[a,b].sort((p,q)=>p[0]<q[0]?-1:1)))}pts.push(s.at(-1))}
+  const tick=v=>Math.abs(max-min)>50?comma(Math.round(v)):v.toFixed(2);
+  const grid=[0,1,2,3].map(i=>{const v=min+pad+(max-min-pad*2)*i/3;return `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end">${tick(v)}</text>`}).join('');
+  const day=hMonths&&hMonths<=3,lab=r=>day?md(r[0]):r[0].slice(0,7).replace('-','.');
+  const zero=hKey==='spread'?`<rect x="${L}" y="${Y(0)}" width="${W-L-R}" height="${Math.max(0,H-B-Y(0))}" style="fill:var(--danger);opacity:.1"/><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--danger)" stroke-dasharray="4 3"/>`:'';
+  const inv=hKey==='spread'?inversions(all).filter(x=>x.to>=from).reverse():[];
+  const months=[...new Map(s.map(r=>[r[0].slice(0,7),r])).values()].reverse();
+  const last=s.at(-1);
+  box.innerHTML=head+`<p class="read" aria-live="polite"></p>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} ${dot(s[0][0])}부터 ${dot(last[0])}까지">${zero}${grid}
+    <polyline points="${pts.map(r=>X(t(r)).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ')}" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    <line class="cur" y1="${T}" y2="${H-B}" style="stroke:var(--muted)"/><circle class="cur" r="4" style="fill:var(--accent);stroke:var(--card)" stroke-width="2"/>
+    <text x="${L}" y="${H-4}">${lab(s[0])}</text><text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${lab([new Date((t0+t1)/2).toISOString()])}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${lab(last)}</text></svg>
+  <p class="muted">그래프를 누르거나 밀면 날짜별 값이 보입니다.</p>
+  <table><tr><td>기간 변화</td><td><span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${fix(Math.abs(diff))}${unit}</span></td></tr>
+    <tr><td>최고</td><td>${show(hi[1])} (${dot(hi[0])})</td></tr><tr><td>최저</td><td>${show(lo[1])} (${dot(lo[0])})</td></tr></table>
+  ${hKey==='spread'?`<h3>역전 구간</h3>${inv.length?`<table><tr><th>기간</th><th>최저</th></tr>${inv.map(x=>`<tr><td>${dot(x.from)} ~ ${x.open?'현재':dot(x.to)}</td><td>${Math.round(x.min*100)}bp</td></tr>`).join('')}</table>`:'<p class="muted">이 기간에는 역전이 없었습니다.</p>'}`:''}
+  <details><summary>월별 값 표</summary><table><tr><th>날짜</th><th>값</th></tr>${months.map(r=>`<tr><td>${dot(r[0])}</td><td>${show(r[1])}</td></tr>`).join('')}</table></details>
+  <p class="muted src">데이터: ${dot(all[0][0])} ~ ${dot(all.at(-1)[0])}, 일별 종가·기준값. 월별 표는 각 달의 마지막 값입니다.</p>`;
+  const svg=box.querySelector('svg'),read=box.querySelector('.read');
+  const point=r=>{
+    read.innerHTML=`${dot(r[0])}<br><b>${show(r[1])}</b>`;
+    const l=svg.querySelector('line.cur'),c=svg.querySelector('circle.cur');
+    l.setAttribute('x1',X(t(r)));l.setAttribute('x2',X(t(r)));c.setAttribute('cx',X(t(r)));c.setAttribute('cy',Y(r[1]));
+  };
+  const move=e=>{
+    const b=svg.getBoundingClientRect(),want=t0+((e.clientX-b.left)/b.width*W-L)/(W-L-R)*(t1-t0);
+    let a=0,z=s.length-1;while(a<z){const m=(a+z)>>1;if(t(s[m])<want)a=m+1;else z=m}
+    if(a&&want-t(s[a-1])<t(s[a])-want)a--;
+    point(s[a]);
+  };
+  svg.onpointerdown=svg.onpointermove=move;
+  point(last);
+}
+$('#histDlg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-x-close'))return $('#histDlg').close();
+  if(b.dataset.h)hKey=b.dataset.h;
+  if(b.dataset.r!==undefined)hMonths=+b.dataset.r;
+  drawHist();
+});
+
 /* 홈: 전체 요약 */
 function renderHome(){
   const now=new Date(),t=today();
@@ -1763,7 +1914,7 @@ function renderHome(){
   <div class="rings">${done.map(([n,ok,v,val,target,c])=>{const p=target?Math.min(100,Math.round(val/target*100)):ok?100:0;return `<button data-open="${v}" aria-label="${n}, 주간 목표 ${p}%, 오늘 ${ok?'완료':'아직'}"><span class="ring" style="--p:${p};--c:${c}"><b>${p}%</b></span>${n}<small>${ok?'✓ 오늘 완료':'오늘 아직'}</small></button>`}).join('')}</div>
   <div class="cols"><div>
   ${sec('fit','운동',`<p class="kv">이번 주 <b>${days}일</b> <b>${sum(wk,'km').toFixed(1)}km</b> <b>${comma(sum(wk,'kcal'))}kcal</b></p>${g.count?progress('운동일 목표',days,g.count,x=>x+'일'):''}
-    <div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button data-new="${k}" style="--c:var(--c-${k})">${v}</button>`).join('')}</div>${last?`<h3>최근 기록</h3>${itemHTML(last)}`:empty('아직 운동 기록이 없습니다.')}`)}
+    <div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button data-new="${k}">${ic(k)}${v}</button>`).join('')}</div>${last?`<h3>최근 기록</h3>${itemHTML(last)}`:empty('아직 운동 기록이 없습니다.')}`)}
   ${sec('invest','투자',marketHTML()+(db.holds.length?`<h3>내 자산</h3><p class="big">${money(s.value)}</p><p>손익 ${gainText(s)}</p>`:empty('보유 자산을 추가하면 총액과 수익률이 보입니다.')))}
   </div><div>
   ${sec('english','영어공부',`${progress('이번 주',sum(eng,'min'),g.engMin,hm)}<p class="muted">연속 ${dayStreak(db.studies)}일 · 외울 단어 ${db.words.filter(w=>!w.known).length}개</p>`)}
@@ -1776,6 +1927,7 @@ const RENDER={invest:renderInvest,english:renderEnglish,career:renderCareer,cert
 $('#v-home').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.open)return go(b.dataset.open);
+  if(b.dataset.hist)return openHist(b.dataset.hist);
   if(b.dataset.mkt)return b.dataset.mkt==='edit'?openMarket():b.dataset.mkt==='live'?toggleLive():refreshMarket();
   fitClick(e);
 };

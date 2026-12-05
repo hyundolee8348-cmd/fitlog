@@ -11,49 +11,82 @@ def get(url):
 
 _treasury = {}
 
-def treasury(column):
+def treasury(column, since=SINCE):
     """미국 재무부 일별 국채 금리(CSV). 연초에는 전년도 파일도 읽는다."""
-    for year in sorted({SINCE.year, date.today().year}):
+    years = range(since.year, date.today().year + 1)
+    for year in years:
         if year not in _treasury:
             _treasury[year] = list(csv.DictReader(io.StringIO(get(
                 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/'
                 f'daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve'
                 f'&field_tdr_date_value={year}&page&_format=csv'))))
     out = []
-    for rows in _treasury.values():
-        for r in rows:
+    for year in years:
+        for r in _treasury[year]:
             if r.get(column):
                 m, d, y = r['Date'].split('/')
                 out.append((f'{y}-{m}-{d}', float(r[column])))
     return out
 
-def nasdaq():
+def nasdaq(since=SINCE):
     key = os.environ.get('FRED_KEY', '').strip()
     if not key:
         raise RuntimeError('FRED_KEY 없음')
     j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=NASDAQCOM'
-        f'&file_type=json&observation_start={SINCE}&api_key={key}'))
+        f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
-def fx():
-    j = json.loads(get(f'https://api.frankfurter.dev/v1/{SINCE}..?base=USD&symbols=KRW'))
-    return sorted((d, float(v['KRW'])) for d, v in j['rates'].items())
+def fx(since=SINCE):
+    out = {}
+    for year in range(since.year, date.today().year + 1):  # 긴 기간은 연도별로 나눠 일별 값을 받는다
+        a, b = max(since, date(year, 1, 1)), min(date.today(), date(year, 12, 31))
+        j = json.loads(get(f'https://api.frankfurter.dev/v1/{a}..{b}?base=USD&symbols=KRW'))
+        out.update((d, float(v['KRW'])) for d, v in j['rates'].items())
+    return sorted(out.items())
 
-def kospi():
+def kospi(since=SINCE):
     key = os.environ.get('ECOS_KEY', '').strip()
     if not key:
         raise RuntimeError('ECOS_KEY 없음')
     j = json.loads(get('https://ecos.bok.or.kr/api/StatisticSearch/'
-        f'{key}/json/kr/1/100/802Y001/D/{SINCE:%Y%m%d}/{date.today():%Y%m%d}/0001000'))
+        f'{key}/json/kr/1/100000/802Y001/D/{since:%Y%m%d}/{date.today():%Y%m%d}/0001000'))
     return [(f"{r['TIME'][:4]}-{r['TIME'][4:6]}-{r['TIME'][6:]}", float(r['DATA_VALUE']))
             for r in j['StatisticSearch']['row']]
 
 SOURCES = {'kospi': kospi, 'fx': fx, 'nasdaq': nasdaq,
-           'us10': lambda: treasury('10 Yr'), 'us2': lambda: treasury('2 Yr')}
+           'us10': lambda since=SINCE: treasury('10 Yr', since),
+           'us2': lambda since=SINCE: treasury('2 Yr', since)}
+
+# 과거 데이터 시작일 (history.json)
+START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'nasdaq': date(1971, 2, 5),
+         'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2)}
+
+def published(name):
+    return json.loads(get(os.environ['SITE_URL'].rstrip('/') + '/' + name))
+
+def history(out):
+    """처음에는 전체 기간을, 이후에는 직전 게시본 뒤의 값만 받아 합친다."""
+    try:
+        old = published('history.json')['series']
+    except Exception:
+        old = {}
+    series = {}
+    for name, load in SOURCES.items():
+        have = dict(old.get(name, []))
+        since = date.fromisoformat(max(have)) - timedelta(days=10) if have else START[name]
+        try:
+            have.update(load(since))
+        except Exception as e:
+            print(f'::warning::{name} 과거 데이터 실패 ({type(e).__name__})')
+        if have:
+            series[name] = sorted(have.items())
+            print(f'{name} 과거 데이터: {len(have)}건 ({series[name][0][0]}부터)')
+    with open(out, 'w', encoding='utf-8') as f:
+        json.dump({'series': series}, f, separators=(',', ':'))
 
 def main(out):
     try:
-        old = json.loads(get(os.environ['SITE_URL'].rstrip('/') + '/market.json'))['items']
+        old = published('market.json')['items']
     except Exception:
         old = {}
     items, fresh = {}, 0
@@ -70,6 +103,7 @@ def main(out):
     with open(out, 'w', encoding='utf-8') as f:
         json.dump({'items': items}, f)
     print(f'{fresh}/{len(SOURCES)}개 갱신')
+    history(os.path.join(os.path.dirname(out) or '.', 'history.json'))
 
 if __name__ == '__main__':
     main(sys.argv[1])
