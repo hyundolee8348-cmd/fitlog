@@ -228,8 +228,8 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:9px;
 .mkbtn+.mkbtn{margin-top:8px}
 .live{margin-top:8px}.live>div{background:var(--soft);border-radius:14px;margin-bottom:6px;overflow:hidden}
 .live iframe{display:block;width:100%;height:72px;border:0}
-.naver{margin-top:8px;border-radius:14px;overflow:hidden;background:#fff}
-.naver iframe{display:block;width:100%;height:260px;border:0}
+.market>a{grid-column:1/-1;display:block;background:var(--soft);border-radius:16px;padding:10px 12px;color:inherit;text-decoration:none}
+.market>a small::after{content:" · 눌러서 네이버에서 보기 ›";color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -1676,9 +1676,10 @@ function marketHTML(){
       <div class="row between muted"><span>역전</span><span>0</span><span>정상</span></div>
       <p>${g>0?`정상 구간. <b>${g}bp</b> 더 줄면 역전됩니다.`:g<0?`<b class="up">역전 중.</b> ${-g}bp 올라야 해소됩니다.`:'<b>0bp</b>, 역전 경계입니다.'}${m.us10.date!==m.us2.date?' <span class="muted">(두 금리의 기준일이 다릅니다)</span>':''}</p></div>`;
   }
-  return `<div class="market">${MKT.map(cell).join('')}</div>${spread}
+  const wrap=m=>{const h=cell(m);return m[0]==='kospi'?`<a href="${NAVER_KOSPI}" target="_blank" rel="noopener">${h.slice(5,-6)}</a>`:h};
+  return `<div class="market">${MKT.map(wrap).join('')}</div>${spread}
     <div class="row mkbtn"><button data-mkt="edit">지표 입력</button><button data-mkt="fx">새로고침</button></div>
-    <div class="row mkbtn"><button data-mkt="live" aria-expanded="${liveOn}">${liveOn?'실시간 시세 닫기':'실시간 환율·나스닥100 보기'}</button></div>${liveHTML()}${naverHTML()}
+    <div class="row mkbtn"><button data-mkt="live" aria-expanded="${liveOn}">${liveOn?'실시간 시세 닫기':'실시간 환율·나스닥100 보기'}</button></div>${liveHTML()}
     <p class="muted src">${autoOn?'하루 두 번 자동 수집한 종가·기준환율입니다(실시간 아님). 확인: ':'환율만 자동(Frankfurter 기준환율, 실시간 아님). 나머지는 확인 후 입력: '}${MKT.filter(x=>x[3]).map(x=>`<a href="${x[3]}" target="_blank" rel="noopener">${x[0]==='us10'?'미 국채':x[1]}</a>`).join(' · ')}</p>`;
 }
 let fxTried=0,autoTried=0,autoOn=false;
@@ -1732,15 +1733,7 @@ function toggleLive(){
   if(!liveOn&&!navigator.onLine)return toast('인터넷에 연결한 뒤 다시 눌러 주세요.');
   liveOn=!liveOn;const y=scrollY;renderHome();scrollTo(0,y);
 }
-// 네이버 코스피 화면을 그대로 보여주고 1분마다 다시 연다(값은 읽지 않음, 네이버가 막으면 빈 칸)
 const NAVER_KOSPI='https://m.stock.naver.com/domestic/index/KOSPI/total';
-let naverOn=false;
-const naverHTML=()=>`<div class="row mkbtn"><button data-mkt="naver" aria-expanded="${naverOn}">${naverOn?'네이버 코스피 닫기':'네이버 코스피 보기'}</button></div>${naverOn?`<div class="naver"><iframe id="naverFrame" title="네이버 코스피" src="${NAVER_KOSPI}" sandbox="allow-scripts allow-same-origin"></iframe></div><p class="muted src">1분마다 새로 엽니다. 빈 칸이면 네이버가 막은 것이니 <a href="${NAVER_KOSPI}" target="_blank" rel="noopener">네이버에서 열기</a>를 누르세요.</p>`:''}`;
-function toggleNaver(){
-  if(!naverOn&&!navigator.onLine)return toast('인터넷에 연결한 뒤 다시 눌러 주세요.');
-  naverOn=!naverOn;const y=scrollY;renderHome();scrollTo(0,y);
-}
-setInterval(()=>{const f=document.querySelector('#naverFrame');if(f&&current==='home'&&!document.hidden)f.src=NAVER_KOSPI},60000);
 function openMarket(){
   editing={kind:'market'};
   $('#lifeDlg').innerHTML=`<form><h2>시장 지표 입력</h2><div class="grid">
@@ -1783,7 +1776,7 @@ const RENDER={invest:renderInvest,english:renderEnglish,career:renderCareer,cert
 $('#v-home').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.open)return go(b.dataset.open);
-  if(b.dataset.mkt)return b.dataset.mkt==='edit'?openMarket():b.dataset.mkt==='live'?toggleLive():b.dataset.mkt==='naver'?toggleNaver():refreshMarket();
+  if(b.dataset.mkt)return b.dataset.mkt==='edit'?openMarket():b.dataset.mkt==='live'?toggleLive():refreshMarket();
   fitClick(e);
 };
 for(const v in RENDER)$('#v-'+v).onclick=e=>{
