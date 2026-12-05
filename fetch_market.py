@@ -9,10 +9,31 @@ def get(url):
     with urllib.request.urlopen(req, timeout=40) as r:
         return r.read().decode('utf-8-sig')
 
-def fred(series):
-    rows = list(csv.reader(io.StringIO(get(
-        f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={SINCE}'))))[1:]
-    return [(r[0], float(r[1])) for r in rows if len(r) > 1 and r[1] not in ('', '.')]
+_treasury = {}
+
+def treasury(column):
+    """미국 재무부 일별 국채 금리(CSV). 연초에는 전년도 파일도 읽는다."""
+    for year in sorted({SINCE.year, date.today().year}):
+        if year not in _treasury:
+            _treasury[year] = list(csv.DictReader(io.StringIO(get(
+                'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/'
+                f'daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve'
+                f'&field_tdr_date_value={year}&page&_format=csv'))))
+    out = []
+    for rows in _treasury.values():
+        for r in rows:
+            if r.get(column):
+                m, d, y = r['Date'].split('/')
+                out.append((f'{y}-{m}-{d}', float(r[column])))
+    return out
+
+def nasdaq():
+    key = os.environ.get('FRED_KEY', '').strip()
+    if not key:
+        raise RuntimeError('FRED_KEY 없음')
+    j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=NASDAQCOM'
+        f'&file_type=json&observation_start={SINCE}&api_key={key}'))
+    return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
 def fx():
     j = json.loads(get(f'https://api.frankfurter.dev/v1/{SINCE}..?base=USD&symbols=KRW'))
@@ -27,8 +48,8 @@ def kospi():
     return [(f"{r['TIME'][:4]}-{r['TIME'][4:6]}-{r['TIME'][6:]}", float(r['DATA_VALUE']))
             for r in j['StatisticSearch']['row']]
 
-SOURCES = {'kospi': kospi, 'fx': fx, 'nasdaq': lambda: fred('NASDAQCOM'),
-           'us10': lambda: fred('DGS10'), 'us2': lambda: fred('DGS2')}
+SOURCES = {'kospi': kospi, 'fx': fx, 'nasdaq': nasdaq,
+           'us10': lambda: treasury('10 Yr'), 'us2': lambda: treasury('2 Yr')}
 
 def main(out):
     try:
