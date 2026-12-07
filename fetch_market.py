@@ -1,6 +1,6 @@
 """시장 지표를 받아 market.json을 만든다. 일부가 실패하면 직전 게시 값을 유지한다."""
 import csv, io, json, os, sys, urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 SINCE = date.today() - timedelta(days=30)
 
@@ -53,12 +53,24 @@ def kospi(since=SINCE):
     return [(f"{r['TIME'][:4]}-{r['TIME'][4:6]}-{r['TIME'][6:]}", float(r['DATA_VALUE']))
             for r in j['StatisticSearch']['row']]
 
-SOURCES = {'kospi': kospi, 'fx': fx, 'nasdaq': nasdaq,
+def btc(since=SINCE):
+    """비트코인 달러 일별 종가(코인베이스, 인증키 불필요). 한 번에 300일씩 받는다."""
+    out, a = {}, max(since, date(2015, 1, 1))
+    while a <= date.today():
+        b = min(a + timedelta(days=299), date.today())
+        j = json.loads(get('https://api.exchange.coinbase.com/products/BTC-USD/candles'
+            f'?granularity=86400&start={a}T00:00:00Z&end={b}T23:59:59Z'))
+        for c in j:  # [시각, 저가, 고가, 시가, 종가, 거래량]
+            out[datetime.fromtimestamp(c[0], timezone.utc).date().isoformat()] = float(c[4])
+        a = b + timedelta(days=1)
+    return sorted(out.items())
+
+SOURCES = {'kospi': kospi, 'fx': fx, 'btc': btc, 'nasdaq': nasdaq,
            'us10': lambda since=SINCE: treasury('10 Yr', since),
            'us2': lambda since=SINCE: treasury('2 Yr', since)}
 
 # 과거 데이터 시작일 (history.json)
-START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'nasdaq': date(1971, 2, 5),
+START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'nasdaq': date(1971, 2, 5),
          'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2)}
 
 def published(name):

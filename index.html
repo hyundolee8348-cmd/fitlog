@@ -195,7 +195,7 @@ nav button[aria-current=page]{background:color-mix(in srgb,var(--text) 9%,transp
 .cal button{border:0;border-radius:12px;background:var(--soft)}.cal button.today{border:0;background:var(--accent);color:var(--on)}
 .cal button.today b{color:var(--on)!important}
 .cal div,.cal button{min-width:0}
-.ring.ficons{display:flex;gap:2px;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;padding:9px;box-sizing:border-box}.ficons .xi{position:relative;width:17px;height:17px;margin:0;border-radius:6px}.ficons .xi svg{width:12px;height:12px}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0;text-align:center}.cal>b{font-size:12px;color:var(--muted)}.cd{display:flex;flex-direction:column;align-items:center;min-height:42px;border-radius:10px;padding:3px 0}.cd i{font-style:normal;font-size:13px}.cd.today{background:var(--soft);font-weight:700}.cd em{display:flex;gap:2px;margin-top:3px;min-height:6px}.cal u,.calkey u{display:inline-block;width:6px;height:6px;border-radius:50%}.calkey u{margin:0 4px 0 10px}.calkey u:first-child{margin-left:0}.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--card);border-radius:24px;padding:16px 8px 12px;margin-bottom:14px}
+.ring.ficons{display:flex;gap:2px;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;padding:9px;box-sizing:border-box}.ficons .xi{position:relative;width:17px;height:17px;margin:0;border-radius:6px}.mak{display:flex;gap:14px;margin:4px 0}.mak u{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}.ficons .xi svg{width:12px;height:12px}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0;text-align:center}.cal>b{font-size:12px;color:var(--muted)}.cd{display:flex;flex-direction:column;align-items:center;min-height:42px;border-radius:10px;padding:3px 0}.cd i{font-style:normal;font-size:13px}.cd.today{background:var(--soft);font-weight:700}.cd em{display:flex;gap:2px;margin-top:3px;min-height:6px}.cal u,.calkey u{display:inline-block;width:6px;height:6px;border-radius:50%}.calkey u{margin:0 4px 0 10px}.calkey u:first-child{margin-left:0}.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--card);border-radius:24px;padding:16px 8px 12px;margin-bottom:14px}
 .rings button{background:none;border-radius:18px;padding:2px 0;font-weight:700;line-height:1.35}
 .rings small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
 .ring{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 7px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),color-mix(in srgb,var(--c) 18%,transparent) 0);position:relative;font-size:16px}
@@ -2073,7 +2073,7 @@ function saveMarket(data){
 }
 
 /* 지표 히스토리: 자동 수집한 history.json을 눌렀을 때만 읽는다 */
-const HIST=[['spread','스프레드','%p'],['us10','10년물','%'],['us2','2년물','%'],['fx','원/달러','원'],['nasdaq','나스닥',''],['kospi','코스피','']];
+const HIST=[['spread','스프레드','%p'],['us10','10년물','%'],['us2','2년물','%'],['fx','원/달러','원'],['btc','비트코인($)',''],['nasdaq','나스닥',''],['kospi','코스피','']];
 const RANGES=[['1개월',1],['3개월',3],['1년',12],['5년',60],['10년',120],['전체',0]];
 let histData=null,hKey='spread',hMonths=12,hBusy=false;
 async function openHist(key){
@@ -2123,9 +2123,13 @@ function drawHist(){
   if(hMonths){const [y,m,d]=all.at(-1)[0].split('-').map(Number);from=new Date(Date.UTC(y,m-1-hMonths,d)).toISOString().slice(0,10)}
   const s=all.filter(r=>r[0]>=from);
   if(s.length<2){box.innerHTML=head+'<p class="muted">이 기간에는 데이터가 부족합니다.</p>';return}
-  const show=v=>fix(v)+unit,t=r=>Date.parse(r[0]),dot=d=>d.replaceAll('-','.');
+  const show=v=>hKey==='btc'?'$'+Math.round(v).toLocaleString('en-US'):fix(v)+unit,dshow=v=>hKey==='btc'?'$'+Math.round(Math.abs(v)).toLocaleString('en-US'):fix(Math.abs(v))+unit,t=r=>Date.parse(r[0]),dot=d=>d.replaceAll('-','.');
   const lo=s.reduce((a,r)=>r[1]<a[1]?r:a),hi=s.reduce((a,r)=>r[1]>a[1]?r:a),diff=s.at(-1)[1]-s[0][1];
+  const maOn=['us10','us2','fx','btc'].includes(hKey),MAN=[[20,'#e8890c'],[60,'#2e9e52'],[120,'#8b55d6']],maMap={};
+  if(maOn){const idx=new Map(all.map((r,i)=>[r[0],i])),cum=[0];all.forEach(r=>cum.push(cum.at(-1)+r[1]));
+    for(const [n] of MAN){maMap[n]=new Map();for(const r of s){const i=idx.get(r[0])+1;if(i>=n)maMap[n].set(r[0],(cum[i]-cum[i-n])/n)}}}
   let min=lo[1],max=hi[1];if(hKey==='spread'){min=Math.min(min,0);max=Math.max(max,0)}
+  if(maOn)for(const n in maMap)for(const v of maMap[n].values()){min=Math.min(min,v);max=Math.max(max,v)}
   const pad=(max-min||Math.abs(max)||1)*.08;min-=pad;max+=pad;
   const W=340,H=200,L=44,R=6,T=6,B=18,t0=t(s[0]),t1=t(s.at(-1));
   const X=v=>L+(v-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(max-v)/(max-min)*(H-T-B);
@@ -2142,11 +2146,13 @@ function drawHist(){
   box.innerHTML=head+`<p class="read" aria-live="polite"></p>
   <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} ${dot(s[0][0])}부터 ${dot(last[0])}까지">${zero}${grid}
     <polyline points="${pts.map(r=>X(t(r)).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ')}" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    ${maOn?MAN.map(([n,c])=>{const p=pts.filter(r=>maMap[n].has(r[0]));return p.length>1?`<polyline points="${p.map(r=>X(t(r)).toFixed(1)+','+Y(maMap[n].get(r[0])).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="1.4" stroke-linejoin="round"/>`:''}).join(''):''}
     <line class="cur" y1="${T}" y2="${H-B}" style="stroke:var(--muted)"/><circle class="cur" r="4" style="fill:var(--accent);stroke:var(--card)" stroke-width="2"/>
     <text x="${L}" y="${H-4}">${lab(s[0])}</text><text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${lab([new Date((t0+t1)/2).toISOString()])}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${lab(last)}</text></svg>
   <p class="muted">그래프를 누르거나 밀면 날짜별 값이 보입니다.</p>
-  <table><tr><td>기간 변화</td><td><span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${fix(Math.abs(diff))}${unit}</span></td></tr>
+  <table><tr><td>기간 변화</td><td><span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${dshow(diff)}</span></td></tr>
     <tr><td>최고</td><td>${show(hi[1])} (${dot(hi[0])})</td></tr><tr><td>최저</td><td>${show(lo[1])} (${dot(lo[0])})</td></tr></table>
+  ${maOn?`<h3>이동평균선</h3><p class="mak">${MAN.map(([n,c])=>`<span><u style="background:${c}"></u>${n}일</span>`).join('')}</p><table>${MAN.map(([n])=>{const v=maMap[n].get(last[0]);return `<tr><td>${n}일선</td><td>${v==null?'데이터 부족':`${show(v)} · 현재 ${last[1]>=v?'위':'아래'} (${last[1]-v>=0?'+':'-'}${dshow(last[1]-v)})`}</td></tr>`}).join('')}</table>`:''}
   ${hKey==='spread'?`<h3>역전 구간</h3>${inv.length?`<table><tr><th>기간</th><th>최저</th></tr>${inv.map(x=>`<tr><td>${dot(x.from)} ~ ${x.open?'현재':dot(x.to)}</td><td>${Math.round(x.min*100)}bp</td></tr>`).join('')}</table>`:'<p class="muted">이 기간에는 역전이 없었습니다.</p>'}`:''}
   <details><summary>월별 값 표</summary><table><tr><th>날짜</th><th>값</th></tr>${months.map(r=>`<tr><td>${dot(r[0])}</td><td>${show(r[1])}</td></tr>`).join('')}</table></details>
   <p class="muted src">데이터: ${dot(all[0][0])} ~ ${dot(all.at(-1)[0])}, 일별 종가·기준값. 월별 표는 각 달의 마지막 값입니다.</p>`;
