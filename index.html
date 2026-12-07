@@ -232,7 +232,7 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:9px;
 .market>button{display:block;min-width:0;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit}
 button.spread{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--text);font:inherit}
 .spread .more{display:block;font-size:12px;font-weight:600;color:var(--accent);margin:-4px 0 10px}
-.top2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;align-items:stretch}.top2>.card,.top2>.rings{margin:0;min-width:0}.top2 .rings{padding:10px 4px 8px;gap:2px;align-content:center;font-size:12px}.top2 .rings small{display:none}.top2 .ring{width:44px;height:44px;margin-bottom:3px;font-size:11px}.top2 .ring::before{inset:5px}.top2 .ring.ficons{padding:5px;gap:1px}.top2 .ficons .xi{width:12px;height:12px;border-radius:4px}.top2 .ficons .xi svg{width:9px;height:9px}.wx{padding:10px 12px}.wxp{margin:2px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wxbtn{width:100%;min-height:44px}.wxtop{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:0;text-align:left;color:var(--text);font:inherit;min-height:0}.wxem{font-size:28px;line-height:1}.wxt{flex:1;min-width:0}.wxt b{display:block;font-size:24px;letter-spacing:-.03em;line-height:1.05}.wxt small,.wxr small{display:block;font-size:12px;color:var(--muted)}.wxr{text-align:right;font-size:13px}.wxrow{display:flex;flex-wrap:wrap;gap:2px 8px;margin:4px 0 0;font-size:12px}.dust{display:inline-flex;align-items:center;gap:5px}.dust i{width:9px;height:9px;border-radius:50%}.dust small{color:var(--muted)}.wx .src{margin:8px 0 0}.minis{display:grid;gap:8px;margin:10px 0}.mini{display:block;width:100%;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit;min-height:0}.mini b{font-size:16px}.mini svg{display:block;width:100%;height:84px;margin:4px 0}.mini .muted{font-size:12px}.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.top2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;align-items:stretch}.top2>.card,.top2>.rings{margin:0;min-width:0}.top2 .rings{padding:10px 4px 8px;gap:2px;align-content:center;font-size:12px}.top2 .rings small{display:none}.top2 .ring{width:44px;height:44px;margin-bottom:3px;font-size:11px}.top2 .ring::before{inset:5px}.top2 .ring.ficons{padding:5px;gap:1px}.top2 .ficons .xi{width:12px;height:12px;border-radius:4px}.top2 .ficons .xi svg{width:9px;height:9px}.wx{padding:10px 12px}.wxp{margin:2px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wxbtn{width:100%;min-height:44px}.wxtop{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:0;text-align:left;color:var(--text);font:inherit;min-height:0}.wxem{font-size:30px;line-height:1;flex:none}.wxn{font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1;flex:none}.wxr{margin-left:auto;min-width:0;text-align:right}.wxr small{white-space:nowrap}.wxr b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wxhl{justify-content:space-between;margin-top:8px;font-size:13px;font-weight:600}.wxhl+.wxrow{margin-top:5px}.wxt{flex:1;min-width:0}.wxt b{display:block;font-size:24px;letter-spacing:-.03em;line-height:1.05}.wxt small,.wxr small{display:block;font-size:12px;color:var(--muted)}.wxr{text-align:right;font-size:13px}.wxrow{display:flex;flex-wrap:wrap;gap:2px 8px;margin:4px 0 0;font-size:12px}.dust{display:inline-flex;align-items:center;gap:5px}.dust i{width:9px;height:9px;border-radius:50%}.dust small{color:var(--muted)}.wx .src{margin:8px 0 0}.minis{display:grid;gap:8px;margin:10px 0}.mini{display:block;width:100%;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit;min-height:0}.mini b{font-size:16px}.mini svg{display:block;width:100%;height:84px;margin:4px 0}.mini .muted{font-size:12px}.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
 .hchips button{flex:1 0 auto;padding:8px 10px;font-size:13px;min-height:36px}
 .hchips button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 #histDlg svg{display:block;width:100%;height:auto;touch-action:pan-y;font-size:10px;fill:var(--muted)}
@@ -527,6 +527,7 @@ const PAGE={home:'요약',invest:'투자',english:'영어공부',career:'경력�
 function setHeader(){
   const d=new Date(),name=db.profile.name;
   $('#htitle').textContent=PAGE[current]||'운동';
+  $('#htitle').classList.toggle('vh',current==='home');
   $('#hsub').textContent=current==='home'?`${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일${name?' · '+name+'님':''}`:'핏로그';
   $('#gear').toggleAttribute('aria-current',false);
   if(current==='settings')$('#gear').setAttribute('aria-current','page');
@@ -2264,10 +2265,9 @@ function wxHTML(){
   if(!wx)return `<div class="card wx" id="wx"><button type="button" class="wxbtn" data-wx="1">${wxBusy?'불러오는 중…':'📍 현재 위치 날씨'}</button></div>`;
   const [lab,em]=WXC(wx.code),r=Math.round,hm=new Date(wx.at).toTimeString().slice(0,5);
   const dust=(n,v,cut)=>{if(v==null)return '';const [g,c]=DUST(v,cut);return `<span class="dust"><i style="background:${c}"></i>${n} ${g}</span>`};
-  return `<div class="card wx" id="wx" title="Open-Meteo 예측 모델 값이라 에어코리아 측정값과 다를 수 있어요."><button type="button" class="wxtop" data-wx="1" aria-label="${wx.place} 날씨 새로고침, ${hm} 기준">
-    <span class="wxem">${wx.code===0&&!wx.day?'🌙':em}</span><span class="wxt"><b>${r(wx.t)}°</b><small>${lab}</small></span></button>
-    <p class="wxp">${wxBusy?'새로고침 중…':wx.place}</p>
-    <p class="wxrow">${r(wx.lo)}° / ${r(wx.hi)}° · 비 ${wx.pop??0}%</p>
+  return `<div class="card wx" id="wx" title="Open-Meteo 예측 모델 값이라 에어코리아 측정값과 다를 수 있어요."><button type="button" class="wxtop" data-wx="1" aria-label="${wx.place} ${lab} ${r(wx.t)}도, 체감 ${r(wx.feel)}도, ${hm} 기준, 누르면 새로고침">
+    <span class="wxem">${wx.code===0&&!wx.day?'🌙':em}</span><b class="wxn">${r(wx.t)}°</b><span class="wxr"><b>${wx.place}</b><small>${wxBusy?'새로고침 중…':lab}</small></span></button>
+    <p class="wxrow wxhl"><span>${r(wx.lo)}° / ${r(wx.hi)}°</span><span>비 ${wx.pop??0}%</span></p>
     <div class="wxrow">${dust('미세',wx.pm10,[30,80,150])}${dust('초미세',wx.pm25,[15,35,75])}${wx.pm10==null&&wx.pm25==null?'<span class="muted">먼지 정보 없음</span>':''}</div></div>`;
 }
 function wxDraw(){const el=$('#wx');if(el&&current==='home')el.outerHTML=wxHTML()}
@@ -2282,7 +2282,7 @@ function renderHome(){
   <div class="rings"><button data-open="fit" aria-label="운동, 오늘 ${fitOk?'완료':'아직'}"><span class="ring ficons" style="--p:${fitOk?100:0};--c:#2e9e52">${fitOk?kinds.map(k=>ic(k)).join(''):'<b>–</b>'}</span>운동<small>${fitOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
   <button data-open="english" aria-label="영어, 오늘 ${e.p}%"><span class="ring" style="--p:${e.p};--c:#1f7ae0"><b>${e.p}%</b></span>영어<small>신규 ${e.nDone}/${e.nAll} · 복습 ${e.rDone}/${e.rTot}</small></button>
   <button data-open="cert" aria-label="자격증, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>자격증<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button></div></div>
-  ${sec('cal','운동·영어·자격증 달력',calHTML())}`;
+  <div class="card sum" aria-label="운동·영어·자격증 달력">${calHTML()}</div>`;
   wxLoad();
 }
 const RENDER={invest:renderInvest,english:renderEnglish,career:renderCareer,cert:renderCert};
