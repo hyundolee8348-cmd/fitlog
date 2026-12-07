@@ -1770,8 +1770,8 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 const allIds=()=>[...GRAM.flatMap((g,t)=>g.s.map((_,i)=>t+'-'+i)),...UNITS.flatMap(U=>uIds(U.u))];
 const rollDay=()=>{const all=allIds();return [...shuffle(all.filter(id=>!db.srs[id])),...shuffle(all.filter(id=>db.srs[id]))].slice(0,10)};
 const labelOf=id=>{
-  if(id[0]==='u'){const [u,j]=id.slice(1).split('-').map(Number),U=UNITS.find(x=>x.u===u);return `Unit ${u} · ${U.p[j].h}`}
-  return GRAM[+id.split('-')[0]].t;
+  if(id[0]==='u'){const [u,j]=id.slice(1).split('-').map(Number),U=UNITS.find(x=>x.u===u);return `(시제) Unit ${u}. ${U.p[j].h}`}
+  const t=+id.split('-')[0];return `(${TOEIC_OF[t]||'기타'}) Unit ${GIU[t]}. ${GRAM[t].t}`;
 };
 function sentDay(){
   if(db.sday.date!==today()||!db.sday.ids){{const ids=rollDay();db.sday={date:today(),from:0,ids,all:[...ids]};save()}}
@@ -1807,7 +1807,7 @@ const groupOf=id=>{
   if(id[0]==='u'){const u=+id.slice(1).split('-')[0];return '(시제) Unit '+u+'. '+UNITS.find(v=>v.u===u).t}
   const t=+id.split('-')[0];return '('+(TOEIC_OF[t]||'기타')+') Unit '+GIU[t]+'. '+GRAM[t].t;
 };
-const basisSeg=()=>`<div class="seg" style="margin:6px 0" role="group" aria-label="오답률 기준">${[['base','기존 카테고리'],['toeic','토익 기준']].map(([k,v])=>`<button data-rbasis="${k}" aria-pressed="${rBasis===k}">${v}</button>`).join('')}</div>`;
+const basisSeg=()=>`<div class="seg" style="margin:6px 0" role="group" aria-label="오답률 기준">${[['toeic','결과분석'],['base','상세분석']].map(([k,v])=>`<button data-rbasis="${k}" aria-pressed="${rBasis===k}">${v}</button>`).join('')}</div>`;
 function resultStats(){
   const ids=Object.keys(db.srs).filter(sentOf),g={};let ok=0,bad=0;
   for(const id of ids){const x=db.srs[id];ok+=x.ok||0;bad+=x.wrong;if(!((x.ok||0)+x.wrong))continue;const k=groupOf(id);g[k]=g[k]||{k,ok:0,wrong:0};g[k].ok+=x.ok||0;g[k].wrong+=x.wrong}
@@ -1816,13 +1816,14 @@ function resultStats(){
   return {groups,list,ok,bad,rate:ok+bad?Math.round(ok/(ok+bad)*100):null};
 }
 const badRow=id=>{const x=db.srs[id],[en,ko]=sentOf(id),n=(x.ok||0)+x.wrong;return `<div class="sent"><small class="muted">${esc(labelOf(id))}</small><b>${esc(en)}</b><div class="ko">${esc(ko)}</div><p class="muted" style="margin:2px 0">어려움·틀림 ${x.wrong}회 · 정답률 ${acc(x)}% (${x.ok||0}/${n})</p><div class="sbtn"><button data-sp="${id}">듣기</button><button data-rdel="${id}" class="danger">지우기</button></div></div>`};
-const groupRow=g=>`<div class="goal"><div class="row between"><span>${esc(g.k)}</span><b>${g.rate}% <span class="muted">(${g.ok}/${g.ok+g.wrong})</span></b></div><div class="bar"><i style="width:${g.rate}%"></i></div></div>`;
+const groupRow=g=>g.rate==null?`<div class="goal"><div class="row between"><span>${esc(g.k)}</span><b class="muted">아직 안 함</b></div><div class="bar"><i style="width:0%"></i></div></div>`:`<div class="goal"><div class="row between"><span>${esc(g.k)}</span><b>${g.rate}% <span class="muted">(${g.ok}/${g.ok+g.wrong})</span></b></div><div class="bar"><i style="width:${g.rate}%"></i></div></div>`;
+const shownGroups=r=>rBasis!=='toeic'?r.groups:[...r.groups,...Object.keys(TOEIC).filter(k=>!r.groups.some(g=>g.k===k)).map(k=>({k,rate:null,ok:0,wrong:0}))];
 function resPanel(){
   const r=resultStats();
   if(!r.groups.length)return `<div class="expl" style="margin-top:10px"><p>아직 결과가 없어요. 복습 퀴즈를 풀면 문법별 정답률이 여기에 표시됩니다.</p></div>`;
   const more=r.list.slice(5,20);
   return `<div class="expl" style="margin-top:10px"><p class="muted">정답률 = 쉬움·보통 횟수 ÷ 복습한 테스트 횟수. 어려움·아주 어려움·"헷갈려요"는 틀린 것으로 셉니다. 복습한 테스트 ${r.ok+r.bad}회 중 ${r.ok}회가 쉬움·보통이었어요.</p></div>
-  ${basisSeg()}<h3>약한 문법 카테고리 <span class="muted">${rBasis==='toeic'?'토익 기준 · ':''}낮은 순</span></h3>${r.groups.slice(0,5).map(groupRow).join('')}
+  ${basisSeg()}${rBasis==='toeic'?`<h3>토익 9개 카테고리 정답률 <span class="muted">낮은 순</span></h3>${shownGroups(r).map(groupRow).join('')}`:`<h3>약한 문법 카테고리 <span class="muted">낮은 순</span></h3>${r.groups.slice(0,5).map(groupRow).join('')}`}
   <h3>자주 틀린 문장 ${r.list.length?`<span class="muted">상위 5 / ${r.list.length}</span>`:''}</h3>${r.list.slice(0,5).map(badRow).join('')||empty('아직 틀린 문장이 없어요.')}
   ${rExp?more.map(badRow).join(''):''}
   <div class="row" style="margin-top:8px">${more.length?`<button data-rexp aria-expanded="${rExp}">${rExp?'접기':`${more.length}개 더 보기`}</button>`:''}${r.list.length?`<button data-rall>전체 보기 (${r.list.length})</button><button data-rclear class="danger">틀린 목록 전체 지우기</button>`:''}</div>`;
@@ -1830,7 +1831,7 @@ function resPanel(){
 function fillResDlg(){
   const r=resultStats();
   $('#resDlg').innerHTML=`<div class="row between"><h2 style="margin:0">전체 결과</h2><button type="button" data-x-close>닫기</button></div>
-  ${!r.groups.length?empty('아직 결과가 없어요.'):`${basisSeg()}<h3>문법 카테고리별 정답률 <span class="muted">${rBasis==='toeic'?'토익 기준 · ':''}낮은 순</span></h3>${r.groups.map(groupRow).join('')}<div class="row between" style="margin-top:12px"><h3 style="margin:0">틀린 문장 전체 ${r.list.length}개</h3>${r.list.length?'<button type="button" data-rclear class="danger">전체 지우기</button>':''}</div>${r.list.map(badRow).join('')||empty('없음')}`}`;
+  ${!r.groups.length?empty('아직 결과가 없어요.'):`${basisSeg()}<h3>${rBasis==='toeic'?'토익 9개 카테고리 정답률':'문법 카테고리별 정답률'} <span class="muted">낮은 순</span></h3>${shownGroups(r).map(groupRow).join('')}<div class="row between" style="margin-top:12px"><h3 style="margin:0">틀린 문장 전체 ${r.list.length}개</h3>${r.list.length?'<button type="button" data-rclear class="danger">전체 지우기</button>':''}</div>${r.list.map(badRow).join('')||empty('없음')}`}`;
 }
 function openResAll(){fillResDlg();const d=$('#resDlg');if(!d.open)d.showModal()}
 function delWrong(id){
