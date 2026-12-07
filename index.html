@@ -253,6 +253,12 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 #v-stats .seg button[data-stat]{line-height:1.3;padding:7px 2px;border-radius:16px}#v-stats .seg button[data-stat] .xi{display:grid;margin:0 auto 3px}
 #v-stats .seg:first-child{border-radius:20px}
 #v-stats .tile .xi{display:grid;margin:0 0 6px}
+.sent{padding:12px 0;border-bottom:1px solid var(--line)}.sent b{display:block;font-size:17px;line-height:1.45;font-weight:600}.sent .ko{color:var(--muted);margin-top:2px}
+.sbtn{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.sbtn button{font-size:13px;min-height:32px;padding:4px 12px}
+.sent-me{margin:2px 0 8px;font-size:16px}.sent-me s{color:var(--danger)}.qk mark{background:color-mix(in srgb,var(--danger) 18%,transparent);color:inherit;border-radius:4px;padding:0 2px}
+.expl{background:var(--soft);border-radius:14px;padding:10px 12px;margin:6px 0 4px}.expl p{margin:0 0 4px}
+.wk{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--soft);color:var(--muted);white-space:nowrap}.wk1{background:color-mix(in srgb,var(--c-walk) 20%,transparent);color:var(--c-walk)}.wk2{background:color-mix(in srgb,var(--c-weight) 22%,transparent);color:var(--c-weight)}.wk3{background:color-mix(in srgb,var(--danger) 20%,transparent);color:var(--danger)}
+.qk{font-size:20px;font-weight:700;line-height:1.5;margin:8px 0}
 .market>a small::after{content:" · 눌러서 네이버에서 보기 ›";color:var(--accent);font-weight:600}
 </style>
 </head>
@@ -459,7 +465,7 @@ const FORMS={
 const choose=l=>l.map(x=>[x,x]);
 const KINDS=choose(['주식','ETF','펀드','채권','예적금','연금','코인','부동산','기타']);
 const ACTS=choose(['매수','매도','배당·이자','입금','출금','메모']);
-const SKILLS=choose(['단어','듣기','말하기','읽기','쓰기','문법','시험 대비']);
+const SKILLS=choose(['문장','단어','듣기','말하기','읽기','쓰기','문법','시험 대비']);
 const CSTAT=choose(['준비 중','합격','불합격','보류']);
 const isDate=v=>/^\d{4}-\d\d-\d\d$/.test(v||'');
 function cleanLife(d){
@@ -478,6 +484,10 @@ function cleanLife(d){
       return o;
     }).filter(Boolean);
   }
+  const okSid=id=>/^(\d{1,2}-\d|u\d{1,3}-\d{1,2}-\d)$/.test(id);
+  out.srs={};
+  for(const [id,x] of Object.entries(d.srs&&typeof d.srs==='object'?d.srs:{}))if(okSid(id)&&x&&typeof x==='object')out.srs[id]={box:Math.min(5,Math.floor(num(x.box))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),t:isDate(x.t)?x.t:''};
+  out.sday={date:isDate(d.sday?.date)?d.sday.date:'',from:Math.min(45,Math.floor(num(d.sday?.from)))};
   out.snaps=(Array.isArray(d.snaps)?d.snaps:[]).filter(s=>isDate(s?.date)).map(s=>({date:s.date,value:num(s.value),cost:num(s.cost)}));
   return out;
 }
@@ -497,7 +507,7 @@ function load(){
   return cleanDB();
 }
 let db=load();
-function save(){const ok=store.set(KEY,db);if(!ok)toast('저장 실패: 저장 공간이 없거나 차단되었습니다. 설정에서 백업하세요.');return ok}
+function save(){const ok=store.set(KEY,db);if(!ok)toast('저장 실패: 저장 공간이 없거나 차단되었습니다. 설정에서 백업하세요.');else syncDirty();return ok}
 
 /* ---------- 공통 UI ---------- */
 let toastTimer;
@@ -1230,6 +1240,7 @@ function renderSettings(){
   <div class="card"><h2>지도</h2><div class="grid"><label>지도 종류<select id="sTile">${options([['auto','자동'],['osm','OpenStreetMap (웹 서버 필요)'],['esri','Esri 도로 지도'],['sat','Esri 위성 사진'],['custom','직접 지정 (상용 지도)']],s.tile)}</select></label>
     ${inp('sUrl','타일 URL ({z}/{x}/{y})',s.tileUrl,'type="url" placeholder="https://…"')}${inp('sAttr','지도 출처 표기',s.tileAttr,'type="text"')}</div></div>
   <div class="row" style="margin-bottom:12px"><button class="primary" id="sSave">설정 저장</button></div>
+  ${syncCard()}
   <div class="card"><h2>데이터 관리</h2><p class="muted">기록은 이 기기의 이 브라우저에만 저장됩니다. 브라우저 데이터를 지우면 사라지므로 정기적으로 백업하세요.</p>
     <div class="row"><button id="bExport">백업 파일 저장 (JSON)</button><button id="bImport">백업 불러오기</button><input type="file" id="bFile" accept=".json,application/json" hidden><button class="danger" id="bWipe">전체 삭제</button></div></div>`;
 }
@@ -1251,8 +1262,8 @@ vst.addEventListener('click',e=>{
   }else if(id==='bExport')download(`fitlog-backup-${ymd(new Date())}.json`,JSON.stringify(db),'application/json');
   else if(id==='bImport')$('#bFile').click();
   else if(id==='bWipe'){
-    if(!confirm('운동·투자·영어·경력·자격증의 모든 기록과 설정을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?'))return;
-    [KEY,DRAFT,LIVE,KEY+'.corrupt'].forEach(store.del);db=cleanDB();watch=null;restWatch=null;F=blank('run');applyTheme();renderForm();renderSettings();toast('모두 삭제했습니다.');
+    if(!confirm('운동·투자·영어·경력·자격증의 모든 기록과 설정을 삭제합니다. 동기화를 켜 둔 경우 다음 동기화 때 클라우드 기록도 바뀔 수 있습니다. 되돌릴 수 없습니다. 계속할까요?'))return;
+    [KEY,DRAFT,LIVE,KEY+'.corrupt',KEY+'.beforesync'].forEach(store.del);db=cleanDB();watch=null;restWatch=null;F=blank('run');applyTheme();renderForm();renderSettings();toast('모두 삭제했습니다.');
   }
 });
 vst.addEventListener('change',async e=>{
@@ -1265,6 +1276,7 @@ vst.addEventListener('change',async e=>{
     const before=db,empty=!db.records.length&&!db.profile.weight&&LIFE_LISTS().every(k=>!db[k].length);
     db={...db,records:merge(db.records,inc.records,'id'),courses:merge(db.courses,inc.courses,'id'),body:merge(db.body,inc.body,'date'),snaps:merge(db.snaps,inc.snaps,'date').sort((a,b)=>a.date.localeCompare(b.date))};
     for(const k of LIFE_LISTS())db[k]=merge(before[k],inc[k],'id');
+    db.srs=mergeSrs(before.srs,inc.srs);db.sday=before.sday;
     db.market={...before.market};
     for(const k in inc.market)if(!db.market[k]||inc.market[k].date>db.market[k].date)db.market[k]=inc.market[k];
     if(empty){db.profile=inc.profile;db.settings=inc.settings}
@@ -1644,12 +1656,153 @@ function renderInvest(){
 }
 
 /* 영어 */
+const GRAM=[{"t": "현재완료", "tip": "have/has + 과거분사. 과거에 시작해 지금과 이어지는 경험·결과·계속", "s": [["I have lost my keys, so I can't open the door.", "열쇠를 잃어버려서 문을 열 수 없어요."], ["She has never been to Japan.", "그녀는 일본에 가 본 적이 없어요."], ["Have you finished your report yet?", "보고서 벌써 끝냈어요?"], ["We have lived in this town for ten years.", "우리는 이 동네에서 10년째 살고 있어요."], ["They have just arrived at the airport.", "그들은 방금 공항에 도착했어요."]]}, {"t": "현재완료 vs 과거", "tip": "과거의 특정 시점(yesterday, in 2020)이 있으면 과거형, 지금까지의 기간이면 현재완료", "s": [["I saw him yesterday, but I haven't seen him today.", "어제는 그를 봤지만 오늘은 못 봤어요."], ["Did you go to the gym last night?", "어젯밤에 헬스장 갔어요?"], ["She has worked here since 2020, but she worked at a bank before that.", "그녀는 2020년부터 여기서 일했고, 그전에는 은행에서 일했어요."], ["When did you last talk to your manager?", "매니저와 마지막으로 이야기한 게 언제예요?"], ["It has rained a lot this week, and it rained all day on Monday.", "이번 주에 비가 많이 왔고, 월요일에는 하루 종일 왔어요."]]}, {"t": "현재완료진행", "tip": "have/has been + -ing. 지금까지 계속 진행 중인 동작(기간 강조)", "s": [["I have been studying English for two hours.", "두 시간째 영어를 공부하고 있어요."], ["It has been raining since this morning.", "오늘 아침부터 계속 비가 오고 있어요."], ["How long have you been waiting here?", "여기서 얼마나 기다렸어요?"], ["She has been working late all week.", "그녀는 이번 주 내내 야근을 하고 있어요."], ["We have been trying to call you all day.", "하루 종일 당신에게 전화하려고 했어요."]]}, {"t": "과거진행", "tip": "was/were + -ing. 과거 어느 시점에 진행 중이던 동작", "s": [["I was taking a shower when the phone rang.", "전화가 울렸을 때 샤워 중이었어요."], ["What were you doing at nine last night?", "어젯밤 9시에 뭐 하고 있었어요?"], ["They were watching a movie while it was snowing outside.", "밖에 눈이 오는 동안 그들은 영화를 보고 있었어요."], ["He was driving to work when he saw the accident.", "그는 출근하던 길에 그 사고를 봤어요."], ["It was getting dark, so we went home.", "어두워지고 있어서 우리는 집에 갔어요."]]}, {"t": "과거완료", "tip": "had + 과거분사. 과거의 어느 시점보다 더 먼저 일어난 일", "s": [["When I arrived, the meeting had already started.", "내가 도착했을 때 회의는 이미 시작되어 있었어요."], ["She told me that she had met him before.", "그녀는 전에 그를 만난 적이 있다고 말했어요."], ["I couldn't get in because I had forgotten my card.", "카드를 깜빡해서 들어갈 수 없었어요."], ["By the time we got to the station, the train had left.", "우리가 역에 도착했을 때 기차는 이미 떠났어요."], ["He was tired because he had worked all night.", "그는 밤새 일해서 피곤했어요."]]}, {"t": "will vs be going to", "tip": "즉흥적인 결정·예측은 will, 이미 정한 계획·눈앞의 근거는 be going to", "s": [["I'll call you later.", "나중에 전화할게요."], ["I'm going to visit my parents this weekend.", "이번 주말에 부모님을 뵈러 갈 거예요."], ["Look at those clouds. It's going to rain.", "저 구름 좀 봐요. 비가 올 거예요."], ["I think the project will be finished by Friday.", "프로젝트는 금요일까지 끝날 것 같아요."], ["Don't worry. I'll help you with the boxes.", "걱정 마세요. 상자 옮기는 거 도와줄게요."]]}, {"t": "미래를 나타내는 현재형", "tip": "확정된 약속은 현재진행형, 시간표·일정은 현재형", "s": [["I'm meeting my client at three tomorrow.", "내일 3시에 고객을 만나요."], ["We are flying to Busan on Saturday.", "우리는 토요일에 부산행 비행기를 타요."], ["What are you doing this evening?", "오늘 저녁에 뭐 해요?"], ["The train leaves at 7:30 tomorrow morning.", "기차는 내일 아침 7시 30분에 출발해요."], ["She is starting her new job next Monday.", "그녀는 다음 주 월요일에 새 직장을 시작해요."]]}, {"t": "can, could, be able to", "tip": "능력·가능성·허락·요청", "s": [["I could swim when I was five.", "다섯 살 때 수영할 수 있었어요."], ["Can you help me move this table?", "이 탁자 옮기는 것 좀 도와줄래요?"], ["She wasn't able to come to the party.", "그녀는 파티에 올 수 없었어요."], ["I haven't been able to sleep well lately.", "요즘 잠을 잘 못 자요."], ["Could you tell me where the station is?", "역이 어디인지 알려주실 수 있나요?"]]}, {"t": "must, have to, should", "tip": "must는 강한 의무·확신, have to는 외부 규칙, should는 조언", "s": [["You must wear a helmet here.", "여기서는 반드시 헬멧을 써야 해요."], ["I have to get up at six every day.", "저는 매일 6시에 일어나야 해요."], ["You should see a doctor about that cough.", "그 기침은 병원에 가 보는 게 좋겠어요."], ["We don't have to hurry. We have plenty of time.", "서두를 필요 없어요. 시간이 충분해요."], ["You mustn't use your phone during the exam.", "시험 중에는 휴대폰을 쓰면 안 돼요."]]}, {"t": "may, might", "tip": "불확실한 추측·가능성", "s": [["It might snow tonight.", "오늘 밤에 눈이 올지도 몰라요."], ["I may be late, so don't wait for me.", "늦을 수도 있으니 기다리지 마세요."], ["She might not know about the change.", "그녀는 그 변경을 모를 수도 있어요."], ["May I ask you a question?", "질문 하나 해도 될까요?"], ["He may have missed the bus.", "그는 버스를 놓쳤을지도 몰라요."]]}, {"t": "조건문 (현실 가능)", "tip": "If + 현재형, will + 동사원형", "s": [["If it rains tomorrow, we will stay home.", "내일 비가 오면 우리는 집에 있을 거예요."], ["I'll call you if I need any help.", "도움이 필요하면 전화할게요."], ["If you don't hurry, you'll miss the train.", "서두르지 않으면 기차를 놓칠 거예요."], ["What will you do if you don't get the job?", "그 일자리를 못 얻으면 어떻게 할 거예요?"], ["Unless you study, you won't pass the exam.", "공부하지 않으면 시험에 합격하지 못할 거예요."]]}, {"t": "가정법 (현재와 반대)", "tip": "If + 과거형, would + 동사원형", "s": [["If I had more time, I would learn another language.", "시간이 더 있다면 다른 언어를 배울 텐데요."], ["If I were you, I would accept the offer.", "내가 당신이라면 그 제안을 받아들이겠어요."], ["What would you do if you won the lottery?", "복권에 당첨되면 뭘 할 거예요?"], ["She would travel more if she had more money.", "돈이 더 있다면 그녀는 여행을 더 많이 할 거예요."], ["I wouldn't buy that car if I were you.", "나라면 그 차는 사지 않겠어요."]]}, {"t": "수동태", "tip": "be + 과거분사. 행위자보다 대상이 중요할 때", "s": [["This bridge was built in 1998.", "이 다리는 1998년에 지어졌어요."], ["English is spoken all over the world.", "영어는 전 세계에서 쓰여요."], ["My car is being repaired at the moment.", "제 차는 지금 수리 중이에요."], ["The report has been sent to everyone.", "보고서는 모두에게 발송되었어요."], ["The window was broken by a ball.", "창문은 공에 맞아 깨졌어요."]]}, {"t": "간접화법", "tip": "남의 말을 전할 때 시제를 한 단계 과거로", "s": [["She said that she was feeling tired.", "그녀는 피곤하다고 말했어요."], ["He told me he would call back later.", "그는 나중에 다시 전화하겠다고 말했어요."], ["I asked her where she had put the documents.", "서류를 어디에 뒀는지 그녀에게 물었어요."], ["They said the meeting had been cancelled.", "그들은 회의가 취소되었다고 말했어요."], ["She asked me if I wanted some coffee.", "그녀는 내게 커피를 마시겠냐고 물었어요."]]}, {"t": "간접의문문", "tip": "문장 속에 들어간 의문문은 평서문 어순", "s": [["Do you know what time the store opens?", "가게가 몇 시에 여는지 아세요?"], ["Could you tell me how much this costs?", "이게 얼마인지 알려주실래요?"], ["I wonder why he left so early.", "그가 왜 그렇게 일찍 떠났는지 궁금해요."], ["Who did you go to the concert with?", "콘서트에 누구랑 갔어요?"], ["She didn't say whether she was coming.", "그녀는 올지 안 올지 말하지 않았어요."]]}, {"t": "관계절", "tip": "who(사람), which(사물), that, where(장소), whose(소유)", "s": [["The man who lives next door is a doctor.", "옆집에 사는 남자는 의사예요."], ["This is the book that I told you about.", "이게 내가 말했던 그 책이에요."], ["That's the restaurant where we had dinner.", "저기가 우리가 저녁을 먹었던 식당이에요."], ["She works for a company which makes software.", "그녀는 소프트웨어를 만드는 회사에서 일해요."], ["The woman whose car was stolen called the police.", "차를 도난당한 여자가 경찰에 신고했어요."]]}, {"t": "동명사와 to부정사", "tip": "enjoy·suggest 뒤에는 -ing, decide·want 뒤에는 to부정사", "s": [["I enjoy working from home.", "저는 재택근무를 즐겨요."], ["She decided to change her job.", "그녀는 직장을 바꾸기로 결심했어요."], ["He suggested going out for lunch.", "그는 점심을 먹으러 나가자고 제안했어요."], ["I forgot to lock the door this morning.", "오늘 아침에 문 잠그는 걸 잊었어요."], ["Stop talking and listen to me.", "그만 말하고 내 말 들어요."]]}, {"t": "used to", "tip": "used to는 과거의 습관·상태, be used to -ing는 ~에 익숙하다", "s": [["I used to play tennis every weekend.", "예전에는 매주 주말마다 테니스를 쳤어요."], ["She didn't use to like coffee.", "그녀는 예전에는 커피를 좋아하지 않았어요."], ["I'm used to getting up early.", "저는 일찍 일어나는 데 익숙해요."], ["It took a while to get used to the new system.", "새 시스템에 익숙해지는 데 시간이 좀 걸렸어요."], ["Did you use to live near the sea?", "예전에 바닷가 근처에 살았어요?"]]}, {"t": "비교급과 최상급", "tip": "-er than, the -est, as ... as, the 비교급 ~, the 비교급 ~", "s": [["This phone is cheaper than that one.", "이 휴대폰이 저것보다 더 싸요."], ["She is the most talented person in our team.", "그녀는 우리 팀에서 가장 재능 있는 사람이에요."], ["The more you practice, the better you get.", "연습할수록 더 잘하게 돼요."], ["Today is not as cold as yesterday.", "오늘은 어제만큼 춥지 않아요."], ["It's the longest film I have ever seen.", "제가 본 영화 중 가장 긴 영화예요."]]}, {"t": "too, enough, so, such", "tip": "너무 ~해서 못한다(too), ~할 만큼(enough), 너무 ~해서 …했다(so/such ~ that)", "s": [["The box is too heavy for me to lift.", "그 상자는 너무 무거워서 제가 들 수 없어요."], ["Is the water warm enough to swim in?", "물이 수영할 만큼 따뜻해요?"], ["I was so tired that I fell asleep immediately.", "너무 피곤해서 바로 잠들었어요."], ["It was such a good movie that I watched it twice.", "정말 좋은 영화라서 두 번 봤어요."], ["She speaks English well enough to work abroad.", "그녀는 해외에서 일할 만큼 영어를 잘해요."]]}];
+GRAM.push(...[{"t": "현재진행", "tip": "am/is/are + -ing. 지금 하고 있는 일", "s": [["I'm writing an email right now.", "지금 이메일을 쓰고 있어요."], ["She isn't working today.", "그녀는 오늘 일하지 않아요."], ["Are you listening to me?", "내 말 듣고 있어요?"], ["The children are playing in the garden.", "아이들이 정원에서 놀고 있어요."], ["Why are you wearing a coat? It's warm.", "왜 코트를 입고 있어요? 따뜻한데요."]]}, {"t": "단순현재", "tip": "습관·사실·일상. 3인칭 단수에는 -s", "s": [["I get up at seven every morning.", "저는 매일 아침 7시에 일어나요."], ["He works in a hospital.", "그는 병원에서 일해요."], ["Water boils at 100 degrees.", "물은 100도에서 끓어요."], ["She doesn't eat meat.", "그녀는 고기를 먹지 않아요."], ["Does the bus stop here?", "버스가 여기 서나요?"]]}, {"t": "현재진행 vs 단순현재", "tip": "지금 하는 중이면 진행형, 늘 하는 일이나 사실이면 단순현재", "s": [["I usually drive to work, but today I'm taking the bus.", "보통 차로 출근하지만 오늘은 버스를 타고 있어요."], ["He is a teacher, but he isn't teaching this week.", "그는 교사지만 이번 주에는 수업하지 않아요."], ["It rains a lot here, but it isn't raining now.", "여기는 비가 자주 오지만 지금은 오고 있지 않아요."], ["What do you do? I'm an engineer.", "직업이 뭐예요? 엔지니어예요."], ["My sister is staying with us this month.", "제 여동생이 이번 달에 우리 집에 머물고 있어요."]]}, {"t": "단순과거", "tip": "과거에 끝난 일. 규칙(-ed)과 불규칙 동사", "s": [["We visited my grandparents last Sunday.", "지난 일요일에 조부모님을 찾아뵀어요."], ["She didn't answer the phone.", "그녀는 전화를 받지 않았어요."], ["Did you see the news this morning?", "오늘 아침 뉴스 봤어요?"], ["I bought this jacket two weeks ago.", "이 재킷은 2주 전에 샀어요."], ["He left the office at six and went straight home.", "그는 6시에 사무실을 나서 곧장 집에 갔어요."]]}, {"t": "how long, for, since", "tip": "for + 기간, since + 시작 시점", "s": [["I've known her for five years.", "그녀를 안 지 5년 됐어요."], ["He has been ill since Monday.", "그는 월요일부터 아파요."], ["How long have you lived here?", "여기서 얼마나 오래 살았어요?"], ["We haven't spoken since last summer.", "우리는 지난여름 이후로 이야기하지 않았어요."], ["They have been married for twenty years.", "그들은 결혼한 지 20년 됐어요."]]}, {"t": "will be doing, will have done", "tip": "미래의 어느 시점에 하고 있을 일, 끝나 있을 일", "s": [["This time tomorrow I'll be flying to London.", "내일 이 시간에 저는 런던행 비행기에 있을 거예요."], ["Will you be using the car tonight?", "오늘 밤에 차 쓸 거예요?"], ["By next year, I will have saved enough money.", "내년까지는 충분한 돈을 모아 놓을 거예요."], ["She'll have finished the course by June.", "그녀는 6월이면 과정을 마쳤을 거예요."], ["I'll be waiting outside when you arrive.", "당신이 도착하면 밖에서 기다리고 있을게요."]]}, {"t": "should", "tip": "조언·의견·당연한 일", "s": [["You should drink more water.", "물을 더 마시는 게 좋겠어요."], ["He shouldn't work so late.", "그는 그렇게 늦게까지 일하면 안 돼요."], ["Do you think I should apply for the job?", "제가 그 일에 지원해야 할까요?"], ["It's late. We should go home.", "늦었어요. 이제 집에 가야겠어요."], ["You should have told me earlier.", "더 일찍 말해 줬어야죠."]]}, {"t": "wish", "tip": "wish + 과거형은 현재의 아쉬움, wish + 과거완료는 과거의 후회", "s": [["I wish I had a bigger apartment.", "더 큰 아파트가 있으면 좋겠어요."], ["She wishes she could speak French.", "그녀는 프랑스어를 할 수 있으면 좋겠다고 해요."], ["I wish I had studied harder at school.", "학교 다닐 때 더 열심히 공부했으면 좋았을걸요."], ["If only I had more free time.", "자유 시간이 더 있으면 얼마나 좋을까요."], ["I wish it would stop raining.", "비가 그쳤으면 좋겠어요."]]}, {"t": "의문문", "tip": "do/does/did와 의문사의 어순", "s": [["Where do you usually have lunch?", "보통 점심은 어디서 먹어요?"], ["What time does the meeting start?", "회의는 몇 시에 시작해요?"], ["Why didn't you call me yesterday?", "어제 왜 전화 안 했어요?"], ["How often do you go to the gym?", "헬스장에는 얼마나 자주 가요?"], ["Which one do you prefer?", "어느 쪽이 더 좋아요?"]]}, {"t": "부가의문문", "tip": "문장 끝에서 확인하는 꼬리 질문. 긍정 뒤엔 부정, 부정 뒤엔 긍정", "s": [["It's a nice day, isn't it?", "날씨 좋죠, 그렇지 않아요?"], ["You haven't seen my keys, have you?", "제 열쇠 못 봤죠?"], ["She works here, doesn't she?", "그녀는 여기서 일하죠, 그렇죠?"], ["They didn't come, did they?", "그들은 안 왔죠, 그렇죠?"], ["Let's go out for dinner, shall we?", "저녁 먹으러 나가요, 어때요?"]]}, {"t": "want somebody to do", "tip": "want, ask, tell, allow + 사람 + to부정사", "s": [["I want you to tell me the truth.", "사실대로 말해 주길 바라요."], ["She asked me to close the window.", "그녀는 내게 창문을 닫아 달라고 부탁했어요."], ["My boss told us to finish by noon.", "상사가 우리에게 정오까지 끝내라고 했어요."], ["They don't allow people to park here.", "여기에 주차하는 건 허용되지 않아요."], ["I'd like you to meet my colleague.", "제 동료를 소개해 드리고 싶어요."]]}, {"t": "목적을 나타내는 to와 for", "tip": "to + 동사원형, for + 명사 또는 -ing", "s": [["I went to the bank to get some cash.", "현금을 찾으려고 은행에 갔어요."], ["She uses this app to learn English.", "그녀는 영어를 배우려고 이 앱을 써요."], ["This tool is for cutting metal.", "이 도구는 금속을 자르는 용도예요."], ["I called to ask about the schedule.", "일정을 물어보려고 전화했어요."], ["We stopped for a rest.", "우리는 쉬려고 멈췄어요."]]}, {"t": "a/an과 the", "tip": "처음 말하는 것은 a, 이미 알고 있는 것은 the", "s": [["I saw a movie last night. The movie was great.", "어젯밤에 영화를 봤어요. 그 영화는 훌륭했어요."], ["Can you close the door, please?", "문 좀 닫아 주실래요?"], ["She is an engineer and works at a power plant.", "그녀는 엔지니어이고 발전소에서 일해요."], ["The sun rises in the east.", "해는 동쪽에서 떠요."], ["I need a pen. Do you have one?", "펜이 필요해요. 하나 있어요?"]]}, {"t": "셀 수 있는 명사와 없는 명사", "tip": "information, advice, water 같은 명사는 셀 수 없음", "s": [["Can you give me some advice?", "조언 좀 해 주실래요?"], ["The information on the website is useful.", "웹사이트의 정보가 유용해요."], ["I need two pieces of paper.", "종이 두 장이 필요해요."], ["There isn't much traffic today.", "오늘은 교통량이 많지 않아요."], ["Water is essential for life.", "물은 생명에 필수예요."]]}, {"t": "some과 any", "tip": "긍정문은 some, 부정문·의문문은 any", "s": [["I bought some apples.", "사과를 좀 샀어요."], ["We don't have any milk.", "우유가 하나도 없어요."], ["Would you like some tea?", "차 좀 드실래요?"], ["Is there any problem with the system?", "시스템에 문제가 있나요?"], ["Someone left their umbrella here.", "누군가 우산을 여기에 두고 갔어요."]]}, {"t": "much, many, a few, a little", "tip": "셀 수 있으면 many·few, 셀 수 없으면 much·little", "s": [["How much money do you need?", "돈이 얼마나 필요해요?"], ["There are many people in the park.", "공원에 사람이 많아요."], ["I have a few questions.", "질문이 몇 개 있어요."], ["We have little time left.", "남은 시간이 거의 없어요."], ["She has a lot of experience.", "그녀는 경험이 많아요."]]}, {"t": "재귀대명사", "tip": "myself, himself처럼 주어와 목적어가 같을 때", "s": [["I cut myself while cooking.", "요리하다가 손을 베었어요."], ["She taught herself to play the guitar.", "그녀는 기타를 독학했어요."], ["Please help yourself to some food.", "편하게 음식 드세요."], ["They blamed themselves for the mistake.", "그들은 그 실수를 자책했어요."], ["We enjoyed ourselves at the party.", "우리는 파티에서 즐거운 시간을 보냈어요."]]}, {"t": "소유 표현 ('s, of)", "tip": "사람에는 's, 사물에는 of를 주로 사용", "s": [["This is my brother's car.", "이건 제 형의 차예요."], ["The manager's office is on the third floor.", "매니저 사무실은 3층에 있어요."], ["What is the name of this street?", "이 거리의 이름이 뭐예요?"], ["It's a friend of mine.", "제 친구 중 한 명이에요."], ["Those are the children's toys.", "저건 아이들의 장난감이에요."]]}, {"t": "형용사와 부사", "tip": "형용사는 명사를, 부사(-ly)는 동사·형용사를 꾸밈", "s": [["She is a careful driver. She drives carefully.", "그녀는 조심스러운 운전자예요. 조심해서 운전해요."], ["He speaks English very well.", "그는 영어를 아주 잘해요."], ["The test was surprisingly easy.", "시험은 놀랄 만큼 쉬웠어요."], ["You look tired.", "피곤해 보여요."], ["They worked hard all day.", "그들은 하루 종일 열심히 일했어요."]]}, {"t": "although, in spite of, because", "tip": "양보(~이지만)와 이유(~때문에)", "s": [["Although it was raining, we went for a walk.", "비가 오는데도 우리는 산책을 갔어요."], ["In spite of the noise, I slept well.", "소음에도 불구하고 잘 잤어요."], ["She stayed home because she was ill.", "그녀는 아파서 집에 있었어요."], ["Despite being tired, he kept working.", "피곤했지만 그는 계속 일했어요."], ["I didn't go out because of the storm.", "폭풍 때문에 외출하지 않았어요."]]}, {"t": "when, while, as soon as, until", "tip": "시간을 이어 주는 접속사", "s": [["I'll call you when I get home.", "집에 도착하면 전화할게요."], ["Don't touch anything while I'm away.", "내가 없는 동안 아무것도 만지지 마세요."], ["As soon as she arrives, we'll start.", "그녀가 도착하자마자 시작할 거예요."], ["Wait here until I come back.", "내가 돌아올 때까지 여기서 기다리세요."], ["I met him while I was travelling in Spain.", "스페인을 여행하는 동안 그를 만났어요."]]}, {"t": "시간 전치사 at, on, in", "tip": "at은 시각, on은 날짜·요일, in은 월·연도", "s": [["The meeting is at 3 o'clock.", "회의는 3시예요."], ["I was born on 5 May.", "저는 5월 5일에 태어났어요."], ["We usually go on holiday in August.", "우리는 보통 8월에 휴가를 가요."], ["She works at night and sleeps during the day.", "그녀는 밤에 일하고 낮에 자요."], ["I'll finish the work by Friday.", "금요일까지 일을 끝낼게요."]]}, {"t": "장소 전치사", "tip": "at, in, on, near, under, across", "s": [["The keys are on the table.", "열쇠는 탁자 위에 있어요."], ["She lives in a small town near Seoul.", "그녀는 서울 근처 작은 마을에 살아요."], ["I'll meet you at the entrance.", "입구에서 만나요."], ["He walked across the bridge.", "그는 다리를 건넜어요."], ["The cat is hiding under the bed.", "고양이가 침대 밑에 숨어 있어요."]]}, {"t": "동사 + 전치사", "tip": "동사마다 짝이 되는 전치사가 정해져 있음", "s": [["I'm looking for my phone.", "제 휴대폰을 찾고 있어요."], ["She is good at solving problems.", "그녀는 문제 해결을 잘해요."], ["We talked about the new plan.", "우리는 새 계획에 대해 이야기했어요."], ["He apologized for being late.", "그는 늦은 것에 대해 사과했어요."], ["It depends on the weather.", "날씨에 달려 있어요."]]}, {"t": "구동사 (phrasal verbs)", "tip": "동사 + 부사·전치사가 새로운 뜻을 만듦", "s": [["Please turn off the lights when you leave.", "나갈 때 불을 꺼 주세요."], ["I'm trying to give up sugar.", "저는 설탕을 끊으려고 노력 중이에요."], ["She looked after her brother yesterday.", "그녀는 어제 남동생을 돌봤어요."], ["We ran out of coffee this morning.", "오늘 아침에 커피가 떨어졌어요."], ["Can you pick me up at the airport?", "공항으로 저를 태우러 와 줄래요?"]]}, {"t": "have something done", "tip": "have + 목적어 + 과거분사. 남에게 시키거나 당하는 일", "s": [["I had my hair cut yesterday.", "어제 머리를 잘랐어요."], ["We are having the kitchen painted.", "부엌 페인트칠을 맡겨 놨어요."], ["She had her laptop repaired.", "그녀는 노트북을 수리받았어요."], ["Where do you get your car serviced?", "차 정비는 어디서 받아요?"], ["He had his wallet stolen on the train.", "그는 기차에서 지갑을 도난당했어요."]]}]);
+// 학습 순서: 현재·과거 → 현재완료 → 미래 → 조동사 → 조건 → 수동·간접화법 → 질문 → to/-ing → 관사·명사 → 관계절 → 형용사·부사 → 접속사 → 전치사
+const ORDER=[20, 21, 22, 23, 3, 0, 2, 24, 1, 4, 17, 6, 5, 25, 7, 8, 26, 9, 10, 11, 27, 12, 45, 13, 28, 14, 29, 16, 30, 31, 32, 33, 34, 35, 36, 37, 15, 38, 18, 19, 39, 40, 41, 42, 43, 44];
+const UNITS=[
+{u:1,t:"현재진행형 (I am doing)",p:[
+ {h:"말하고 있는 지금 진행 중인 일",d:"말하는 바로 이 순간 벌어지고 있는 동작이에요. now, right now, at the moment와 자주 함께 써요.",f:"am/is/are + -ing · 부정: isn't/aren't · 의문: Is/Are + 주어 + -ing?",s:[["The kids are doing their homework right now.","아이들은 지금 숙제를 하고 있어요."],["I'm cooking dinner, so I can't talk for long.","저녁을 만드는 중이라 길게 통화할 수 없어요."],["Is the printer working at the moment?","지금 프린터 작동해요?"]]},
+ {h:"시작했지만 아직 끝나지 않은 일",d:"말하는 순간에 그 동작을 꼭 하고 있지 않아도, 이미 시작했고 아직 끝나지 않았다면 진행형을 써요. '한창 ~하는 중'이라는 느낌이에요.",f:"지금 손을 놓고 있어도 전체 과정이 진행 중이면 OK",s:[["I'm reading a great novel. I'm halfway through it.","재미있는 소설을 읽는 중이에요. 절반쯤 읽었어요."],["She's learning to drive, but she hasn't taken the test yet.","그녀는 운전을 배우는 중이고 아직 시험은 안 봤어요."],["We're building a new website for our shop.","우리 가게의 새 웹사이트를 만드는 중이에요."]]},
+ {h:"오늘·이번 주·요즘 같은 기간",d:"today, this week, these days처럼 말하는 시점을 포함한 기간에 진행되는 일에도 써요. 평소 습관과 다른 '이 기간만의 일'이에요.",f:"today, this week, this month, these days, nowadays",s:[["I'm working from home this week.","이번 주에는 재택근무를 해요."],["Prices are going up these days.","요즘 물가가 오르고 있어요."],["He isn't eating much today because of a headache.","그는 두통 때문에 오늘 많이 먹지 않아요."]]},
+ {h:"변화하는 상황 (getting 등)",d:"점점 달라지는 상황은 get, become, grow, rise 같은 동사를 진행형으로 써요. getting colder는 '점점 추워지고 있다'예요.",f:"be + getting/becoming/growing + 형용사",s:[["It's getting dark, so let's head back.","어두워지고 있으니 돌아가요."],["Her English is getting better every month.","그녀의 영어는 매달 나아지고 있어요."],["The city is becoming more crowded each year.","그 도시는 해마다 더 붐비게 되고 있어요."]]}
+]},
+{u:2,t:"단순현재 (I do)",p:[
+ {h:"반복되는 습관·일상",d:"자주, 늘, 규칙적으로 하는 일이에요. always, usually, often, every day, on Sundays 같은 표현과 함께 써요.",f:"주어 + 동사원형 (he/she/it은 -s) · 빈도부사는 일반동사 앞, be동사 뒤",s:[["My brother usually jogs before breakfast.","오빠는 보통 아침 식사 전에 조깅해요."],["We always visit our grandparents on holidays.","우리는 명절마다 항상 조부모님을 찾아뵈요."],["I rarely drink coffee after lunch.","저는 점심 후에는 커피를 거의 안 마셔요."]]},
+ {h:"사실·일반적인 진리",d:"변하지 않는 사실, 오래 이어지는 직업·거주 상태, 자연의 법칙을 말할 때 써요.",f:"지금 하는 동작이 아니라 '늘 그런 것'",s:[["Ice melts when it gets warm.","얼음은 따뜻해지면 녹아요."],["My aunt lives in Daegu and teaches music.","이모는 대구에 살면서 음악을 가르쳐요."],["The shop opens at nine and closes at eight.","그 가게는 9시에 열고 8시에 닫아요."]]},
+ {h:"정해진 일정 (미래 의미)",d:"시간표나 공식 일정은 미래의 일이어도 단순현재로 말해요. 개인적인 약속(I'm meeting…)은 진행형을 써요.",f:"기차·버스·영화·수업·상점 시간 등",s:[["The concert starts at 7:30 tonight.","콘서트는 오늘 밤 7시 30분에 시작해요."],["Our flight leaves at noon on Friday.","우리 비행기는 금요일 정오에 출발해요."],["The library closes early next Monday.","도서관은 다음 주 월요일에 일찍 닫아요."]]},
+ {h:"부정문·의문문 (do/does)",d:"일반동사는 do/does로 부정문과 의문문을 만들고, 이때 동사는 원형으로 돌아가요. does 뒤에 -s를 또 붙이지 않아요.",f:"don't/doesn't + 동사원형 · Do/Does + 주어 + 동사원형?",s:[["She doesn't take the subway to work.","그녀는 지하철을 타고 출근하지 않아요."],["Do your parents live near here?","부모님은 이 근처에 사세요?"],["What time does the bank open?","은행은 몇 시에 열어요?"]]}
+]},
+{u:3,t:"현재진행과 단순현재 1 (I am doing / I do)",p:[
+ {h:"지금 하는 일 vs 평소 하는 일",d:"지금 진행 중이면 am/is/are -ing, 평소나 반복이면 단순현재예요. 같은 동사라도 시간의 느낌이 달라져요.",f:"now / at the moment → 진행형 · every day / usually → 단순현재",s:[["My dad usually reads the paper, but right now he's watching the news.","아버지는 보통 신문을 읽지만 지금은 뉴스를 보고 계세요."],["Mina plays the piano every evening. She is playing a slow song now.","미나는 매일 저녁 피아노를 쳐요. 지금은 느린 곡을 치고 있어요."],["It rarely snows here, and it isn't snowing today either.","여기는 눈이 거의 안 오고, 오늘도 오지 않아요."]]},
+ {h:"일시적인 상황 vs 계속되는 상황",d:"오래 이어지는 상태는 단순현재, 잠깐만 그런 상황은 진행형으로 말해요.",f:"permanent → 단순현재 · temporary → 진행형",s:[["I live in a small apartment near the station.","저는 역 근처의 작은 아파트에 살아요."],["I'm living with a friend until my new place is ready.","새 집이 준비될 때까지 친구와 함께 지내고 있어요."],["He normally works nights, but this month he's working days.","그는 보통 야간 근무지만 이번 달에는 낮에 일해요."]]},
+ {h:"시간 표현으로 구분하기",d:"시간 표현이 힌트가 돼요. at the moment, today, this week는 진행형 쪽, every day, usually, often은 단순현재 쪽이에요.",f:"한 문장에서 둘을 대비시켜 쓰는 경우가 많아요",s:[["She's studying at the moment, but she studies at the library most days.","그녀는 지금 공부 중이지만 대부분은 도서관에서 공부해요."],["Prices rise every year, and they're rising faster this year.","물가는 해마다 오르는데, 올해는 더 빨리 오르고 있어요."],["We often eat out, but tonight we're eating at home.","우리는 자주 외식하지만 오늘 밤은 집에서 먹어요."]]}
+]},
+{u:4,t:"현재진행과 단순현재 2 (진행형을 쓰지 않는 동사)",p:[
+ {h:"상태·감정·생각을 나타내는 동사",d:"know, like, love, want, need, believe, understand처럼 동작이 아니라 상태를 말하는 동사는 보통 진행형으로 쓰지 않아요. I'm knowing이 아니라 I know예요.",f:"know · understand · remember · want · need · like · love · hate · prefer",s:[["I don't understand this question.","이 질문을 이해하지 못하겠어요."],["She wants a quiet place to study.","그녀는 공부할 조용한 곳을 원해요."],["Do you remember his phone number?","그의 전화번호 기억나요?"]]},
+ {h:"뜻에 따라 진행형이 되는 동사 (have, think)",d:"have가 '가지고 있다'일 때는 상태라서 진행형이 안 돼요. 하지만 have lunch(먹다)처럼 동작일 때는 진행형이 돼요. think도 '의견'은 단순현재, '고민 중'은 진행형이에요.",f:"have a car (상태) / have lunch (동작) · I think so / I'm thinking about it",s:[["My cousin has a red bicycle.","사촌은 빨간 자전거가 있어요."],["We're having lunch on the terrace.","우리는 테라스에서 점심을 먹고 있어요."],["I think this plan is risky, but I'm thinking about other options.","이 계획은 위험하다고 생각하지만, 다른 방법도 고민하는 중이에요."]]},
+ {h:"감각 동사 (look, smell, taste, sound)",d:"'~처럼 보이다·냄새나다·맛나다·들리다'는 상태이므로 단순현재로 말해요. 다만 '맛을 보는 중'처럼 동작이면 진행형이 가능해요.",f:"look/smell/taste/sound + 형용사",s:[["This soup smells wonderful.","이 수프는 냄새가 아주 좋아요."],["You look tired. Are you okay?","피곤해 보여요. 괜찮아요?"],["The chef is tasting the sauce right now.","요리사가 지금 소스를 맛보고 있어요."]]}
+]},
+{u:5,t:"단순과거 (I did)",p:[
+ {h:"과거에 끝난 일",d:"과거의 특정 시점에 일어나서 지금은 끝난 일이에요. yesterday, last year, two days ago, in 2019 같은 표현과 함께 써요.",f:"과거 시점이 분명하면 단순과거 (현재완료와 구분)",s:[["We watched a movie last Saturday.","우리는 지난 토요일에 영화를 봤어요."],["My phone broke two days ago.","제 휴대폰은 이틀 전에 고장 났어요."],["He moved to Busan in 2019.","그는 2019년에 부산으로 이사했어요."]]},
+ {h:"규칙 동사와 불규칙 동사",d:"규칙 동사는 -ed를 붙이고(worked, studied), 불규칙 동사는 모양이 바뀌어요(go→went, buy→bought). 불규칙은 외워 두는 게 빨라요.",f:"규칙: 동사 + -ed · 불규칙: 형태를 암기",s:[["She studied for three hours and passed the test.","그녀는 세 시간 공부해서 시험에 합격했어요."],["I went to the market and bought some fruit.","시장에 가서 과일을 샀어요."],["They ate dinner early and left at seven.","그들은 저녁을 일찍 먹고 7시에 떠났어요."]]},
+ {h:"부정문·의문문 (did)",d:"과거의 부정문과 의문문은 did를 쓰고, 동사는 원형으로 돌아가요. didn't went가 아니라 didn't go예요.",f:"didn't + 동사원형 · Did + 주어 + 동사원형?",s:[["I didn't hear the alarm this morning.","오늘 아침 알람 소리를 못 들었어요."],["Did you finish the assignment on time?","과제를 제때 끝냈어요?"],["Where did she put the car keys?","그녀가 차 열쇠를 어디에 뒀어요?"]]},
+ {h:"이어지는 일련의 사건",d:"과거에 일어난 일을 순서대로 이야기할 때는 단순과거를 연달아 써요. 이야기의 흐름이 만들어져요.",f:"동사 + , 동사 + , and 동사",s:[["He opened the door, looked around, and walked in.","그는 문을 열고 주위를 둘러본 뒤 걸어 들어갔어요."],["I woke up late, missed the bus, and ran to the office.","늦게 일어나서 버스를 놓치고 사무실까지 뛰었어요."],["She picked up the phone, listened for a moment, and hung up.","그녀는 전화를 들고 잠시 듣다가 끊었어요."]]}
+]}
+];
+const EN=[
+[1,0,"Happening right now","Use it for an action that is in progress at the moment of speaking. Common signals: now, right now, at the moment."],
+[1,1,"Started but not finished","You can use it even if you are not doing the action at this exact moment. If you started it and have not finished, it is still in progress."],
+[1,2,"Today, this week, these days","Use it for a period around now. It describes something temporary that differs from your usual habit."],
+[1,3,"Changing situations","Use get, become, grow or rise in the continuous form to show something changing step by step: it's getting colder."],
+[2,0,"Habits and routines","Use it for things you do regularly. Common signals: always, usually, often, every day, on Sundays."],
+[2,1,"Facts and general truths","Use it for facts that stay the same, long-term jobs and homes, and the laws of nature."],
+[2,2,"Timetables and schedules","Fixed schedules use the present simple even for the future. Personal arrangements (I'm meeting...) use the continuous."],
+[2,3,"Negatives and questions","Make negatives and questions with do/does plus the base verb. Don't add -s after does."],
+[3,0,"Right now or usually?","Use am/is/are + -ing for what is happening now, and the present simple for what is usual or repeated. The same verb can change meaning with the tense."],
+[3,1,"Temporary or permanent?","Long-lasting situations take the present simple. Situations that last only a short time take the continuous."],
+[3,2,"Time words as clues","At the moment, today and this week point to the continuous. Every day, usually and often point to the present simple."],
+[4,0,"State verbs","Verbs of state, feeling or thought (know, like, want, need, believe, understand) are not normally used in the continuous. Say I know, not I'm knowing."],
+[4,1,"Verbs with two meanings (have, think)","Have for possession is a state, so no continuous; have lunch is an action, so it can be continuous. Think as an opinion is simple; think as considering can be continuous."],
+[4,2,"Verbs of the senses","Look, smell, taste and sound describe how something seems, so use the present simple. When someone is actively doing it (tasting the sauce), the continuous is possible."],
+[5,0,"Finished events in the past","Use it for something that happened at a definite time in the past and is over. Signals: yesterday, last year, two days ago, in 2019."],
+[5,1,"Regular and irregular verbs","Regular verbs add -ed (worked, studied). Irregular verbs change form (go to went, buy to bought) and are best learned by heart."],
+[5,2,"Negatives and questions with did","Use did/didn't with the base verb. Say didn't go, not didn't went."],
+[5,3,"A series of past events","Use the past simple one after another to tell what happened in order. It builds the flow of a story."]
+];
+EN.forEach(([u,j,he,de])=>{const p=UNITS.find(x=>x.u===u).p[j];p.he=he;p.de=de});
+let gLang=store.get('fitlog.lang');if(!['ko','en','both'].includes(gLang))gLang='both';
+const ptHead=(p,j)=>'ABCDEFG'[j]+'. '+(gLang==='en'?p.he:gLang==='ko'?p.h:p.h+' / '+p.he);
+const ptBody=p=>`<div class="expl">${gLang!=='en'?`<p>${esc(p.d)}</p>`:''}${gLang!=='ko'?`<p${gLang==='both'?' class="muted"':''}>${esc(p.de)}</p>`:''}${p.f?`<p class="muted">${esc(p.f)}</p>`:''}</div>`;
+const langSeg=()=>`<div class="seg" style="margin:6px 0" role="group" aria-label="설명 언어">${[['ko','한국어'],['en','English'],['both','둘 다']].map(([k,v])=>`<button data-lang="${k}" aria-pressed="${gLang===k}">${v}</button>`).join('')}</div>`;
+function expHTML(id){
+  if(id[0]!=='u')return '';
+  const [u,j]=id.slice(1).split('-').map(Number),p=UNITS.find(x=>x.u===u)?.p[j];if(!p)return '';
+  if(sQuiz.seen.has('u'+u+'-'+j)&&sQuiz.more!==id)return `<button data-qexp style="margin-top:8px">이 항목 설명 다시 보기</button>`;
+  return `<h3>Unit ${u} ${esc(ptHead(p,j))}</h3>${ptBody(p)}${langSeg()}`;
+}
+const CATS=[{n:"현재와 과거 시제",r:"1~5단원 (샘플)",us:[1,2,3,4,5]}];
+const uIds=u=>UNITS.find(x=>x.u===u).p.flatMap((p,j)=>p.s.map((_,i)=>`u${u}-${j}-${i}`));
+const sentOf=id=>{
+  if(id[0]==='u'){const [u,j,i]=id.slice(1).split('-').map(Number);return UNITS.find(x=>x.u===u)?.p[j]?.s[i]}
+  const [t,i]=id.split('-').map(Number);return GRAM[t]?.s[i];
+};
+let gUnit=0;
+function weak(ids){
+  const st=ids.filter(id=>db.srs[id]);
+  if(!st.length)return {k:0,label:'아직 안 함',n:0,bad:0};
+  const bad=st.filter(id=>db.srs[id].wrong>0&&db.srs[id].box<3).length,r=bad/st.length;
+  return {k:r>=.4?3:bad?2:1,label:r>=.4?'약함':bad?'보통':'좋음',n:st.length,bad};
+}
+const wk=w=>`<span class="wk wk${w.k}">${w.label}</span>`;
+function sentRow(id,en,ko){
+  const x=db.srs[id];
+  return `<div class="sent"><b>${esc(en)}</b>${sRev.has(id)?`<div class="ko">${esc(ko)}</div>`:''}<div class="sbtn"><button data-sp="${id}">듣기</button><button data-srev="${id}">${sRev.has(id)?'뜻 가리기':'뜻 보기'}</button><button data-sflag="${id}">${x&&x.wrong?'헷갈려요 ✓':'헷갈려요'}</button><button data-ssave="${id}">단어장</button></div></div>`;
+}
+function unitCard(){
+  if(gUnit){
+    const U=UNITS.find(x=>x.u===gUnit),ids=uIds(U.u),w=weak(ids),done=db.studies.some(x=>x.date===today()&&x.memo==='단원 '+U.u);
+    return `<div class="card"><div class="row between head"><h2>Unit ${U.u} ${esc(U.t)}</h2><button data-gback>목록</button></div>
+    <p class="muted">${w.n}/${ids.length}문장 학습 · 약한 문장 ${w.bad}개 ${wk(w)}</p>${langSeg()}
+    ${U.p.map((p,j)=>`<h3>${esc(ptHead(p,j))} ${wk(weak(p.s.map((_,i)=>`u${U.u}-${j}-${i}`)))}</h3>${ptBody(p)}${p.s.map(([en,ko],i)=>sentRow(`u${U.u}-${j}-${i}`,en,ko)).join('')}`).join('')}
+    <button class="primary wide-btn" data-gdone="${U.u}" ${done?'disabled':''} style="margin-top:12px">${done?'오늘 학습 완료':'이 단원 학습 완료 (10분 기록 + 복습 예약)'}</button></div>`;
+  }
+  const studied=UNITS.map(U=>({U,w:weak(uIds(U.u))})).filter(x=>x.w.n).sort((a,b)=>b.w.k-a.w.k||b.w.bad-a.w.bad)[0];
+  const cats=CATS.map(c=>`<h3>${esc(c.n)} <span class="muted">${esc(c.r)}</span> ${wk(weak(c.us.flatMap(uIds)))}</h3>`+c.us.map(u=>{const U=UNITS.find(x=>x.u===u),ids=uIds(u),w=weak(ids);return `<button class="item" data-gu="${u}"><span class="grow"><b>Unit ${u} ${esc(U.t)}</b><small>${w.n?`${w.n}/${ids.length}문장 학습 · 약한 문장 ${w.bad}개`:`${ids.length}문장 · 아직 안 함`}</small></span>${wk(w)}</button>`}).join('')).join('');
+  return `<div class="card"><h2>문법 단원</h2><p class="muted">Grammar in Use 단원 순서를 따릅니다. 설명과 예문은 직접 만든 것이고, 틀린 문장이 많은 단원은 '약함'으로 표시돼요.</p>${studied&&studied.w.k>=2?`<p>가장 약한 단원: <b>Unit ${studied.U.u} ${esc(studied.U.t)}</b></p>`:''}${cats}<p class="muted">지금은 1~5단원만 들어 있는 샘플입니다.</p></div>`;
+}
+
+const BOX=[1,3,7,14,30],addDays=n=>{const d=new Date(today()+'T00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const srsDue=()=>Object.entries(db.srs).filter(([id,x])=>x.due<=today()&&sentOf(id)).sort((a,b)=>a[1].due.localeCompare(b[1].due)).map(x=>x[0]);
+let sQuiz=null,sRev=new Set();
+const normS=t=>String(t).toLowerCase().replace(/[’‘`]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
+function diffHTML(ans,en){
+  const have=new Map();for(const w of normS(ans).split(' '))have.set(w,(have.get(w)||0)+1);
+  const mine=new Set(normS(en).split(' '));
+  const right=en.split(' ').map(w=>{const n=normS(w);if(have.get(n)>0){have.set(n,have.get(n)-1);return esc(w)}return `<mark>${esc(w)}</mark>`}).join(' ');
+  const yours=ans.trim().split(/\s+/).filter(Boolean).map(w=>mine.has(normS(w))?esc(w):`<s>${esc(w)}</s>`).join(' ');
+  return {right,yours};
+}
+function sentDay(){
+  let d=db.sday;
+  if(d.date!==today()){d=db.sday={date:today(),from:d.date?(d.from+2)%ORDER.length:0};save()}
+  return d;
+}
+function gradeSent(id,ok){
+  const x=db.srs[id]||{box:0,due:'',wrong:0,t:''};
+  if(ok){x.box=Math.min(5,x.box+1);x.due=addDays(BOX[Math.min(x.box,4)])}
+  else{x.box=0;x.wrong++;x.due=addDays(1)}
+  x.t=today();db.srs[id]=x;
+}
+function sentCard(){
+  const d=sentDay(),ts=[ORDER[d.from%ORDER.length],ORDER[(d.from+1)%ORDER.length]],due=srsDue(),q=sQuiz;
+  const done=db.studies.some(x=>x.date===today()&&x.memo==='오늘의 10문장');
+  const all=Object.keys(db.srs).filter(sentOf),mastered=all.filter(id=>db.srs[id].box>=4).length;
+  const wrong=all.filter(id=>db.srs[id].wrong>0).sort((a,b)=>db.srs[b].wrong-db.srs[a].wrong).slice(0,5);
+  let quiz;
+  if(q&&q.i>=q.ids.length)quiz=`<p class="qk">퀴즈 끝! ${q.ok}/${q.n} 맞았어요.</p><p class="muted">틀린 문장은 내일 다시, 맞힌 문장은 점점 길게(3·7·14·30일) 간격을 두고 나옵니다.</p><button class="primary wide-btn" data-qend>닫기</button>`;
+  else if(q){const id=q.ids[q.i],[en,ko]=sentOf(id);
+    let body;
+    if(!q.show)body=`<textarea id="qin" rows="2" placeholder="영어로 써 보세요" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="width:100%;font-size:17px"></textarea><div class="row" style="margin-top:8px"><button class="primary" data-qcheck style="flex:1">확인</button><button data-qshow style="flex:1">모르겠어요</button></div>`;
+    else if(q.res==='ok')body=`<p class="qk" style="color:var(--accent)">정답! ${esc(en)}</p><div class="sbtn"><button data-sp="${id}">듣기</button></div><button class="primary wide-btn" data-qok style="margin-top:10px">다음</button>`;
+    else{const df=q.ans?diffHTML(q.ans,en):null;
+      body=`${df?`<p class="muted">내가 쓴 답</p><p class="sent-me">${df.yours}</p>`:''}<p class="muted">정답</p><p class="qk" style="color:var(--accent)">${df?df.right:esc(en)}</p><div class="sbtn"><button data-sp="${id}">듣기</button></div>${expHTML(id)}<div class="row" style="margin-top:10px"><button data-qno style="flex:1">틀렸어요</button>${df?'<button data-qok style="flex:1">다른 표현이지만 맞아요</button>':''}</div>`}
+    quiz=`<p class="muted">${q.i+1} / ${q.ids.length}${q.i>=q.n?' · 틀린 문장 다시':''}</p><p class="qk">${esc(ko)}</p>${body}<button data-qend style="margin-top:6px">그만하기</button>`}
+  else quiz=due.length?`<button class="primary wide-btn" data-qstart>오늘의 복습 퀴즈 ${due.length}문장 시작</button>`:empty(all.length?'오늘 복습할 문장이 없습니다.':'문장을 학습하고 "학습 완료"를 누르면 내일부터 복습 퀴즈가 나옵니다.');
+  const list=ts.map(t=>`<h3>${GRAM[t].t}</h3><p class="muted">${GRAM[t].tip}</p>`+GRAM[t].s.map(([en,ko],i)=>{const id=t+'-'+i,x=db.srs[id];
+    return `<div class="sent"><b>${esc(en)}</b>${sRev.has(id)?`<div class="ko">${esc(ko)}</div>`:''}<div class="sbtn"><button data-sp="${id}">듣기</button><button data-srev="${id}">${sRev.has(id)?'뜻 가리기':'뜻 보기'}</button><button data-sflag="${id}">${x&&x.wrong?'헷갈려요 ✓':'헷갈려요'}</button><button data-ssave="${id}">단어장</button></div></div>`}).join('')).join('');
+  return `<div class="card"><h2>복습 퀴즈</h2><p class="muted">복습 대기 ${due.length}개 · 학습한 문장 ${all.length}개 · 익힌 문장 ${mastered}개</p>${quiz}${wrong.length&&!q?`<h3>자주 틀린 문장</h3>${wrong.map(id=>`<div class="sent"><b>${esc(sentOf(id)[0])}</b><div class="ko">${esc(sentOf(id)[1])} · ${db.srs[id].wrong}번 틀림</div></div>`).join('')}`:''}</div>
+  <div class="card"><h2>오늘의 10문장</h2><p class="muted">문법 46가지를 하루 2개씩 순서대로 익힙니다. 문장은 직접 만든 예문입니다.</p>${list}
+    <button class="primary wide-btn" data-sdone ${done?'disabled':''} style="margin-top:12px">${done?'오늘 학습 완료':'10문장 학습 완료 (10분 기록 + 복습 예약)'}</button><div class="row"><button data-snext>다음 문법으로 넘기기</button></div></div>`;
+}
 let hideMean=false;
 function renderEnglish(){
   const wk=inWeek(db.studies),goal=db.settings.goals.engMin;
   const words=[...db.words].reverse().sort((a,b)=>a.known-b.known);
   $('#v-english').innerHTML=`
   <button class="primary wide-btn" data-add="study">오늘 영어 학습 기록</button>
+  ${sentCard()}
+  ${unitCard()}
   ${tiles([['이번 주',hm(sum(wk,'min'))],['연속 학습',dayStreak(db.studies)+'일'],['누적',hm(sum(db.studies,'min'))]])}
   <div class="card"><h2>이번 주</h2>${progress('목표',sum(wk,'min'),goal,hm)}${weekBars(db.studies)}</div>
   <div class="card">${head('학습 기록','study')}${listing('study',newest(db.studies),x=>line('study',x.id,`${x.skill} ${hm(x.min)}`,`${md(x.date)} ${esc(x.memo)}`),'아직 학습 기록이 없습니다.')}</div>
@@ -1931,18 +2084,158 @@ $('#v-home').onclick=e=>{
   if(b.dataset.mkt)return b.dataset.mkt==='edit'?openMarket():b.dataset.mkt==='live'?toggleLive():refreshMarket();
   fitClick(e);
 };
+$('#v-english').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='qin'){e.preventDefault();document.querySelector('[data-qcheck]')?.click()}});
 for(const v in RENDER)$('#v-'+v).onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,y=scrollY,keep=()=>scrollTo(0,y);
+  if(d.gu){gUnit=+d.gu;renderEnglish();scrollTo(0,0);return}
+  if('gback' in d){gUnit=0;renderEnglish();return keep()}
+  if(d.gdone){const u=+d.gdone,ids=uIds(u);commit(()=>{db.studies.push({id:uid(),date:today(),skill:'문법',min:10,memo:'단원 '+u});for(const id of ids)if(!db.srs[id])db.srs[id]={box:0,due:addDays(1),wrong:0,t:today()}},'학습 기록을 저장하고 내일 복습을 예약했습니다.');return keep()}
   if(d.add)return openForm(d.add);
   if(d.edit)return openForm(d.edit,d.id);
   if(d.all){allShown[d.all]=!allShown[d.all];RENDER[v]();return keep()}
   if(d.known){commit(()=>{const w=db.words.find(w=>w.id===d.known);w.known=!w.known});return keep()}
   if(d.done){commit(()=>{const w=db.todos.find(w=>w.id===d.done);w.done=!w.done});return keep()}
   if('hide' in d){commit(()=>{db.settings.hideMoney=!db.settings.hideMoney});return keep()}
+  if(d.sp){if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(sentOf(d.sp)[0]);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}else toast('이 기기에서는 발음 듣기를 지원하지 않습니다.');return}
+  if(d.srev){sRev.has(d.srev)?sRev.delete(d.srev):sRev.add(d.srev);renderEnglish();return keep()}
+  if(d.sflag){commit(()=>{const x=db.srs[d.sflag]||{box:0,due:'',wrong:0,t:''};x.box=0;x.wrong++;x.due=addDays(1);x.t=today();db.srs[d.sflag]=x},'내일 다시 복습합니다.');return keep()}
+  if(d.ssave){const [en,ko]=sentOf(d.ssave);if(db.words.some(w=>w.word===en))return toast('이미 단어장에 있습니다.');commit(()=>db.words.push({id:uid(),word:en,mean:ko,known:false}),'단어장에 저장했습니다.');return keep()}
+  if('sdone' in d){const ids=[ORDER[db.sday.from%ORDER.length],ORDER[(db.sday.from+1)%ORDER.length]].flatMap(t=>GRAM[t].s.map((_,i)=>t+'-'+i));
+    commit(()=>{db.studies.push({id:uid(),date:today(),skill:'문장',min:10,memo:'오늘의 10문장'});for(const id of ids)if(!db.srs[id])db.srs[id]={box:0,due:addDays(1),wrong:0,t:today()}},'학습 기록을 저장하고 내일 복습을 예약했습니다.');return keep()}
+  if('snext' in d){commit(()=>{db.sday={date:today(),from:(db.sday.from+2)%ORDER.length}});return keep()}
+  if('qstart' in d){const ids=srsDue().sort(()=>Math.random()-.5);sQuiz={ids,n:ids.length,i:0,show:false,ok:0,retry:new Set(),seen:new Set(),more:''};renderEnglish();return}
+  if('qcheck' in d){const q=sQuiz,v=$('#qin').value;if(!normS(v))return toast('영어 문장을 입력하세요.');q.ans=v;q.res=normS(v)===normS(sentOf(q.ids[q.i])[0])?'ok':'no';q.show=true;renderEnglish();return keep()}
+  if('qshow' in d){sQuiz.show=true;sQuiz.ans='';sQuiz.res='no';renderEnglish();return keep()}
+  if('qexp' in d){sQuiz.more=sQuiz.ids[sQuiz.i];renderEnglish();return keep()}
+  if(d.lang){gLang=d.lang;store.set('fitlog.lang',gLang);renderEnglish();return keep()}
+  if('qend' in d){sQuiz=null;renderEnglish();return}
+  if('qok' in d||'qno' in d){
+    const q=sQuiz,id=q.ids[q.i],ok='qok' in d;
+    if(q.i<q.n){gradeSent(id,ok);if(ok)q.ok++}
+    if(!ok)q.seen.add(id.split('-').slice(0,2).join('-'));q.more='';
+    if(!ok&&!q.retry.has(id)){q.retry.add(id);q.ids.push(id)}
+    q.i++;q.show=false;q.ans='';q.res='';save();renderEnglish();return
+  }
   if('mean' in d){hideMean=!hideMean;renderEnglish();return keep()}
   if('resume' in d)download(`career-${today()}.txt`,'﻿'+resumeText(),'text/plain;charset=utf-8');
 };
+
+/* ---------- 계정 · 클라우드 동기화 (Firebase, 구글 로그인) ---------- */
+// 기록은 로그인한 본인 계정 경로(users/{uid})에만 저장된다. 서버 규칙으로 본인만 읽고 쓴다.
+var SYNC_KEY='fitlog.sync',sy=Object.assign({cfg:null,seen:0,dirty:false},store.get(SYNC_KEY)||{}),syUser=null,syMsg='',syBusy=false,syTimer=null,syApplying=false,fb=null;
+const syStore=()=>store.set(SYNC_KEY,{cfg:sy.cfg,seen:sy.seen,dirty:sy.dirty});
+const SDK='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('load'));document.head.append(e)})}
+async function syInit(){
+  if(fb||!sy.cfg)return !!fb;
+  if(!location.protocol.startsWith('http')||!navigator.onLine)return false;
+  try{
+    for(const n of ['app','auth','firestore'])await loadScript(`${SDK}${n}-compat.js`);
+    window.firebase.initializeApp(sy.cfg);
+    fb={auth:window.firebase.auth(),fs:window.firebase.firestore()};
+    fb.auth.onAuthStateChanged(u=>{syUser=u;if(current==='settings')renderSettings();if(u)syncNow(true)});
+    fb.auth.getRedirectResult().catch(e=>{syMsg='로그인 실패: '+(e.code||'오류');if(current==='settings')renderSettings()});
+    return true;
+  }catch(e){syMsg='동기화 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.';return false}
+}
+function syncDirty(){
+  if(syApplying||!sy.cfg)return;
+  sy.dirty=true;syStore();
+  clearTimeout(syTimer);if(syUser)syTimer=setTimeout(()=>syncNow(true),4000);
+}
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode(...u8.subarray(i,i+8192));return btoa(s)};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function pack(text){
+  const raw=new TextEncoder().encode(text);
+  if(!window.CompressionStream)return {enc:'raw',data:b64(raw)};
+  const out=await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  return {enc:'gz',data:b64(new Uint8Array(out))};
+}
+async function unpack(enc,data){
+  const u=unb64(data);
+  if(enc==='raw')return new TextDecoder().decode(u);
+  return new TextDecoder().decode(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+const CHUNK=600000,syRef=n=>fb.fs.doc(`users/${syUser.uid}/data/${n}`);
+async function syPush(){
+  const {enc,data}=await pack(JSON.stringify(db)),parts=[];
+  for(let i=0;i<data.length;i+=CHUNK)parts.push(data.slice(i,i+CHUNK));
+  const old=await syRef('meta').get(),oldN=old.exists?old.data().n||0:0,at=Date.now(),b=fb.fs.batch();
+  parts.forEach((p,i)=>b.set(syRef('c'+i),{d:p}));
+  for(let i=parts.length;i<oldN;i++)b.delete(syRef('c'+i));
+  b.set(syRef('meta'),{updated:at,n:parts.length,enc});
+  await b.commit();
+  sy.seen=at;sy.dirty=false;syStore();
+}
+async function syPull(meta){
+  const parts=await Promise.all(Array.from({length:meta.n},(_,i)=>syRef('c'+i).get()));
+  if(parts.some(p=>!p.exists))throw new Error('missing');
+  return cleanDB(JSON.parse(await unpack(meta.enc,parts.map(p=>p.data().d).join(''))));
+}
+const mergeSrs=(a,b)=>{const o={...a};for(const k in b)if(!o[k]||(b[k].t||'')>(o[k].t||''))o[k]=b[k];return o};
+function mergeDB(a,b){
+  const m=(x,y,k)=>[...new Map([...x,...y].map(i=>[i[k],i])).values()];
+  const o={...a,records:m(a.records,b.records,'id'),courses:m(a.courses,b.courses,'id'),body:m(a.body,b.body,'date'),snaps:m(a.snaps,b.snaps,'date').sort((p,q)=>p.date.localeCompare(q.date)),market:{...a.market}};
+  for(const k of LIFE_LISTS())o[k]=m(a[k],b[k],'id');
+  for(const k in b.market)if(!o.market[k]||b.market[k].date>o.market[k].date)o.market[k]=b.market[k];
+  o.srs=mergeSrs(a.srs,b.srs);
+  return o;
+}
+async function syncNow(quiet){
+  if(syBusy||!syUser||!fb)return;
+  syBusy=true;if(current==='settings')renderSettings();
+  try{
+    const meta=await syRef('meta').get();
+    if(meta.exists&&meta.data().updated>sy.seen){
+      const remote=await syPull(meta.data());
+      store.set(KEY+'.beforesync',db);                       // 덮어쓰기 전 현재 기록을 따로 보관
+      syApplying=true;
+      db=sy.dirty?mergeDB(db,remote):remote;
+      const wasDirty=sy.dirty;sy.seen=meta.data().updated;
+      if(!save()){syApplying=false;throw new Error('save')}
+      syApplying=false;applyTheme();
+      if(wasDirty)await syPush();
+      sy.dirty=false;syStore();
+      if(current!=='record'&&current!=='map')go(current);
+    }else if(sy.dirty||!meta.exists)await syPush();
+    syMsg=`${new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 동기화 완료`;
+    if(!quiet)toast('동기화했습니다.');
+  }catch(e){syMsg='동기화 실패: '+(e.code||e.message||'오류')+' (서버 규칙과 로그인 상태를 확인하세요)';if(!quiet)toast('동기화하지 못했습니다.')}
+  syApplying=false;syBusy=false;if(current==='settings')renderSettings();
+}
+function syncCard(){
+  const box=(h,body)=>`<div class="card"><h2>계정 · 동기화</h2>${h}${body}</div>`;
+  if(!location.protocol.startsWith('http'))return box('<p class="muted">웹 주소(https)로 열었을 때만 사용할 수 있습니다.</p>','');
+  if(!sy.cfg)return box('<p class="muted">Firebase 설정(firebaseConfig)을 붙여 넣으면 구글 로그인으로 기록을 동기화합니다. 설정 방법은 안내를 따르세요.</p>',
+    '<label>firebaseConfig<textarea id="syCfg" rows="6" placeholder="apiKey: &quot;...&quot;, authDomain: &quot;...&quot;, projectId: &quot;...&quot;, appId: &quot;...&quot;"></textarea></label><div class="row" style="margin-top:8px"><button class="primary" id="syCfgSave">설정 저장</button></div>');
+  if(!syUser)return box(`<p class="muted">${esc(syMsg)||'로그인하면 이 기기의 기록을 클라우드와 합칩니다.'}</p>`,
+    '<div class="row"><button class="primary" id="syLogin">Google로 로그인</button><button id="syCfgReset">설정 지우기</button></div>');
+  return box(`<p><b>${esc(syUser.email||'로그인됨')}</b></p><p class="muted">${esc(syMsg)||'로그인됨'}${sy.dirty?' · 아직 올리지 않은 변경이 있습니다':''}</p>`,
+    `<div class="row"><button class="primary" id="syNow" ${syBusy?'disabled':''}>${syBusy?'동기화 중…':'지금 동기화'}</button><button id="syLogout">로그아웃</button></div><p class="muted">로그아웃해도 이 기기의 기록은 지워지지 않습니다.</p>`);
+}
+function parseCfg(t){
+  const o={};for(const [,k,v] of t.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g))o[k]=v;
+  return o.apiKey&&o.authDomain&&o.projectId&&o.appId?{apiKey:o.apiKey,authDomain:o.authDomain,projectId:o.projectId,appId:o.appId,...(o.storageBucket?{storageBucket:o.storageBucket}:{}),...(o.messagingSenderId?{messagingSenderId:o.messagingSenderId}:{})}:null;
+}
+document.addEventListener('click',async e=>{
+  const id=e.target.id;
+  if(id==='syCfgSave'){const c=parseCfg($('#syCfg').value);if(!c)return toast('apiKey, authDomain, projectId, appId가 모두 있어야 합니다.');sy.cfg=c;syStore();syMsg='';await syInit();renderSettings()}
+  else if(id==='syCfgReset'){if(!confirm('동기화 설정을 지울까요? 기록은 지워지지 않습니다.'))return;sy={cfg:null,seen:0,dirty:false};syStore();location.reload()}
+  else if(id==='syLogin'){
+    if(!(await syInit()))return toast(syMsg||'설정을 확인하세요.');
+    const prov=new window.firebase.auth.GoogleAuthProvider();
+    try{await fb.auth.signInWithPopup(prov)}
+    catch(err){
+      if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(err.code))fb.auth.signInWithRedirect(prov);
+      else if(err.code!=='auth/popup-closed-by-user'){syMsg='로그인 실패: '+(err.code||'오류');renderSettings()}
+    }
+  }
+  else if(id==='syNow')syncNow(false);
+  else if(id==='syLogout'){await fb.auth.signOut();syUser=null;syMsg='';renderSettings()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&syUser&&Date.now()-(sy.last||0)>6e4){sy.last=Date.now();syncNow(true)}});
+if(sy.cfg)syInit();
 
 /* ---------- 시작 ---------- */
 addEventListener('storage',e=>{if(e.key===KEY){db=load();applyTheme();if(current!=='record'&&current!=='map')go(current)}});
