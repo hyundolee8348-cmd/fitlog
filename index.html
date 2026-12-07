@@ -345,6 +345,7 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 <dialog id="dlg"></dialog>
 <dialog id="lifeDlg"></dialog>
 <dialog id="histDlg" aria-label="지표 히스토리"></dialog>
+<dialog id="resDlg" aria-label="전체 결과"></dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="upFile" multiple hidden>
 <div id="tip"></div>
@@ -488,7 +489,7 @@ function cleanLife(d){
   }
   const okSid=id=>/^(\d{1,2}-\d|u\d{1,3}-\d{1,2}-\d)$/.test(id);
   out.srs={};
-  for(const [id,x] of Object.entries(d.srs&&typeof d.srs==='object'?d.srs:{}))if(okSid(id)&&x&&typeof x==='object')out.srs[id]={box:Math.min(5,Math.floor(num(x.box))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),t:isDate(x.t)?x.t:'',iv:Math.min(365,Math.floor(num(x.iv))),r:isDate(x.r)?x.r:''};
+  for(const [id,x] of Object.entries(d.srs&&typeof d.srs==='object'?d.srs:{}))if(okSid(id)&&x&&typeof x==='object')out.srs[id]={box:Math.min(5,Math.floor(num(x.box))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),t:isDate(x.t)?x.t:'',iv:Math.min(365,Math.floor(num(x.iv))),r:isDate(x.r)?x.r:'',ok:Math.min(9999,Math.floor(num(x.ok)))};
   out.sday={date:isDate(d.sday?.date)?d.sday.date:'',from:0,ids:Array.isArray(d.sday?.ids)?d.sday.ids.filter(id=>typeof id==='string'&&okSid(id)).slice(0,10):null,all:Array.isArray(d.sday?.all)?d.sday.all.filter(id=>typeof id==='string'&&okSid(id)).slice(0,10):null};
   out.snaps=(Array.isArray(d.snaps)?d.snaps:[]).filter(s=>isDate(s?.date)).map(s=>({date:s.date,value:num(s.value),cost:num(s.cost)}));
   return out;
@@ -1790,12 +1791,40 @@ function nextIv(x,r,relearn){
 const ivLabel=d=>d<=0?'바로':d===1?'내일':d>=60?`${Math.round(d/30)}개월`:`${d}일`;
 function applyRate(id,r,relearn,quiz){
   const x=db.srs[id]||{box:0,due:'',wrong:0,t:'',iv:0},d=nextIv(x,r,relearn);
-  if(r==='again')x.wrong++;
+  if(r==='again')x.wrong++;else x.ok=(x.ok||0)+1;
   x.iv=d;x.due=addDays(d);x.t=today();if(quiz)x.r=today();x.box=d>=21?5:d>=10?4:d>=4?3:d>=2?2:d>=1?1:0;
   db.srs[id]=x;
 }
 const RATES=[['again','아주 어려움'],['hard','어려움'],['good','보통'],['easy','쉬움']];
-let sSet=false;
+let sSet=false,rOpen=false,rExp=false;
+const acc=x=>{const n=(x.ok||0)+x.wrong;return n?Math.round((x.ok||0)/n*100):null};
+const groupOf=id=>{if(id[0]==='u'){const u=+id.slice(1).split('-')[0];return 'Unit '+u+' '+UNITS.find(v=>v.u===u).t}return GRAM[+id.split('-')[0]].t};
+function resultStats(){
+  const ids=Object.keys(db.srs).filter(sentOf),g={};let ok=0,bad=0;
+  for(const id of ids){const x=db.srs[id];ok+=x.ok||0;bad+=x.wrong;if(!(x.ok||0)+x.wrong&&!x.wrong)continue;const k=groupOf(id);g[k]=g[k]||{k,ok:0,wrong:0};g[k].ok+=x.ok||0;g[k].wrong+=x.wrong}
+  const groups=Object.values(g).filter(o=>o.ok+o.wrong).map(o=>({...o,rate:Math.round(o.ok/(o.ok+o.wrong)*100)})).sort((a,b)=>a.rate-b.rate||b.wrong-a.wrong);
+  const list=ids.filter(id=>db.srs[id].wrong>0).sort((a,b)=>db.srs[b].wrong-db.srs[a].wrong||(acc(db.srs[a])??100)-(acc(db.srs[b])??100));
+  return {groups,list,ok,bad,rate:ok+bad?Math.round(ok/(ok+bad)*100):null};
+}
+const badRow=id=>{const x=db.srs[id],[en,ko]=sentOf(id),a=acc(x);return `<div class="sent"><small class="muted">${esc(labelOf(id))}</small><b>${esc(en)}</b><div class="ko">${esc(ko)} · ${x.wrong}번 틀림${a!=null?` · 정답률 ${a}%`:''}</div><div class="sbtn"><button data-sp="${id}">듣기</button></div></div>`};
+const groupRow=g=>`<div class="goal"><div class="row between"><span>${esc(g.k)}</span><span class="muted">정답률 ${g.rate}% · 틀림 ${g.wrong}</span></div><div class="bar"><i style="width:${g.rate}%"></i></div></div>`;
+function resPanel(){
+  const r=resultStats();
+  if(r.rate===null)return `<div class="expl" style="margin-top:10px"><p>아직 결과가 없어요. 복습 퀴즈를 풀면 정답률과 약한 문법이 여기에 표시됩니다.</p></div>`;
+  const more=r.list.slice(5,20);
+  return `<div class="expl" style="margin-top:10px"><p><b>전체 정답률 ${r.rate}%</b> <span class="muted">맞힘 ${r.ok} · 틀림 ${r.bad}</span></p></div>
+  <h3>약한 문법 카테고리</h3>${r.groups.filter(g=>g.wrong>0).slice(0,5).map(groupRow).join('')||empty('아직 틀린 문법이 없어요.')}
+  <h3>자주 틀린 문장 ${r.list.length?`<span class="muted">상위 5 / ${r.list.length}</span>`:''}</h3>${r.list.slice(0,5).map(badRow).join('')||empty('아직 틀린 문장이 없어요.')}
+  ${rExp?more.map(badRow).join(''):''}
+  <div class="row" style="margin-top:8px">${more.length?`<button data-rexp aria-expanded="${rExp}">${rExp?'접기':`${more.length}개 더 보기`}</button>`:''}${r.list.length?`<button data-rall>전체 보기 (${r.list.length})</button>`:''}</div>`;
+}
+function openResAll(){
+  const r=resultStats(),d=$('#resDlg');
+  d.innerHTML=`<div class="row between"><h2 style="margin:0">전체 결과</h2><button type="button" data-x-close>닫기</button></div>
+  ${r.rate===null?empty('아직 결과가 없어요.'):`<p><b>전체 정답률 ${r.rate}%</b> <span class="muted">맞힘 ${r.ok} · 틀림 ${r.bad}</span></p><h3>문법 카테고리별 정답률 (낮은 순)</h3>${r.groups.map(groupRow).join('')}<h3>틀린 문장 전체 ${r.list.length}개</h3>${r.list.map(badRow).join('')||empty('없음')}`}`;
+  d.showModal();
+}
+function speak(id){if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(sentOf(id)[0]);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}else toast('이 기기에서는 발음 듣기를 지원하지 않습니다.')}
 const MODE={due:'오늘 복습',ahead:'미리 풀기',redo:'오늘 복습 다시 풀기',new:'오늘 신규 테스트'};
 const startQuiz=(ids,mode)=>{sQuiz={ids,n:ids.length,i:0,show:false,ok:0,relearn:new Set(),seen:new Set(),more:'',mode};renderEnglish()};
 const aheadIds=()=>Object.entries(db.srs).filter(([id,x])=>x.due>today()&&sentOf(id)).sort((a,b)=>a[1].due.localeCompare(b[1].due)).slice(0,10).map(x=>x[0]);
@@ -1807,7 +1836,7 @@ function sentCard(){
   const all=Object.keys(db.srs).filter(sentOf),mastered=all.filter(id=>db.srs[id].box>=4).length;
   const wrong=all.filter(id=>db.srs[id].wrong>0).sort((a,b)=>db.srs[b].wrong-db.srs[a].wrong).slice(0,5);
   let quiz;
-  if(q&&q.i>=q.ids.length)quiz=rated?`<p class="qk">퀴즈 끝! ${q.ok}/${q.n} 문장을 편하게 맞혔어요 (보통·쉬움).</p><p class="muted">고른 난이도에 따라 다음 복습 날짜가 정해졌어요.</p><button class="primary wide-btn" data-qend>닫기</button>`:`<p class="qk">${MODE[q.mode]} 끝! ${q.ok}/${q.n} 문장이 일치했어요.</p><p class="muted">${q.mode==='new'?'틀린 문장은 복습 퀴즈에 들어가고, 맞힌 문장은 내일 복습으로 예약돼요.':'이 연습은 복습 일정을 바꾸지 않아요.'}</p><button class="primary wide-btn" data-qend>닫기</button>`;
+  if(q&&q.i>=q.ids.length)quiz=rated?`<p class="qk">퀴즈 끝! ${q.ok}/${q.n} 문장을 편하게 맞혔어요 (보통·쉬움).</p><p class="muted">고른 난이도에 따라 다음 복습 날짜가 정해졌어요.</p><div class="row"><button class="primary" data-qres>결과 보기</button><button data-qend>닫기</button></div>`:`<p class="qk">${MODE[q.mode]} 끝! ${q.ok}/${q.n} 문장이 일치했어요.</p><p class="muted">${q.mode==='new'?'틀린 문장은 복습 퀴즈에 들어가고, 맞힌 문장은 내일 복습으로 예약돼요.':'이 연습은 복습 일정을 바꾸지 않아요.'}</p><div class="row"><button class="primary" data-qres>결과 보기</button><button data-qend>닫기</button></div>`;
   else if(q){const id=q.ids[q.i],[en,ko]=sentOf(id),x=db.srs[id],rl=q.relearn.has(id);
     let body;
     if(!q.show)body=`<textarea id="qin" rows="2" placeholder="영어로 써 보세요" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="width:100%;font-size:17px"></textarea><div class="row" style="margin-top:8px"><button class="primary" data-qcheck style="flex:1">확인</button><button data-qshow style="flex:1">모르겠어요</button></div>`;
@@ -1822,7 +1851,7 @@ function sentCard(){
   const setBox=sSet?`<div class="expl" style="margin-top:10px"><p><b>복습 간격 가중치</b></p><p class="muted">1(짧게)~5(길게), 3이 기본입니다. 아주 어려움은 항상 바로 다시 나옵니다.</p>${[['easy','쉬움'],['good','보통'],['hard','어려움']].map(([k,n])=>`<div class="row between" style="margin:6px 0"><span>${n}</span><span class="seg" style="margin:0">${[1,2,3,4,5].map(v=>`<button data-srsw="${k}:${v}" aria-pressed="${(db.settings.srsW?.[k]||3)===v}" aria-label="${SRSL[v-1]}">${v}</button>`).join('')}</span></div>`).join('')}<p class="muted">새 문장을 처음 풀면: 어려움 ${ivLabel(nextIv(null,'hard'))} · 보통 ${ivLabel(nextIv(null,'good'))} · 쉬움 ${ivLabel(nextIv(null,'easy'))} 뒤에 다시 나옵니다.</p></div>`:'';
   const list=ids.map(id=>{const [en,ko]=sentOf(id);
     return `<div class="sent"><small class="muted">${esc(labelOf(id))}</small><b>${esc(en)}</b>${sRev.has(id)?`<div class="ko">${esc(ko)}</div>`:''}<div class="sbtn"><button data-sp="${id}">듣기</button><button data-srev="${id}">${sRev.has(id)?'뜻 가리기':'뜻 보기'}</button><button data-sknow="${id}">알아요</button><button data-sflag="${id}">헷갈려요</button><button data-ssave="${id}">단어장</button></div></div>`}).join('');
-  return `<div class="card"><div class="row between head"><h2>복습 퀴즈</h2><button data-sset aria-expanded="${sSet}">간격 설정</button></div><p class="muted">복습 대기 ${due.length}개 · 학습한 문장 ${all.length}개 · 익힌 문장 ${mastered}개</p>${setBox}${quiz}${extra}${wrong.length&&!q?`<h3>자주 틀린 문장</h3>${wrong.map(id=>`<div class="sent"><b>${esc(sentOf(id)[0])}</b><div class="ko">${esc(sentOf(id)[1])} · ${db.srs[id].wrong}번 틀림</div></div>`).join('')}`:''}</div>
+  return `<div class="card"><div class="row between head"><h2>복습 퀴즈</h2><span class="row"><button data-sres aria-expanded="${rOpen}">${rOpen?'결과 닫기':'결과 보기'}</button><button data-sset aria-expanded="${sSet}">간격 설정</button></span></div><p class="muted">복습 대기 ${due.length}개 · 학습한 문장 ${all.length}개 · 익힌 문장 ${mastered}개</p>${setBox}${quiz}${extra}${rOpen&&!q?resPanel():''}</div>
   <div class="card"><h2>오늘의 10문장</h2><p class="muted">문법 문장 중에서 아직 안 본 문장을 먼저 무작위로 뽑았어요. "알아요", "헷갈려요", "단어장"을 누르면 목록에서 사라지고 알맞게 복습에 들어갑니다.</p>${list||empty('오늘 문장을 모두 정리했어요. 더 하고 싶으면 새로 뽑으세요.')}
     <button class="primary wide-btn" data-sdone ${done||!ids.length?'disabled':''} style="margin-top:12px">${done?'오늘 학습 완료':'남은 문장 학습 완료 (10분 기록 + 복습 예약)'}</button><div class="row" style="margin-top:8px"><button data-qnew ${newN&&!q?'':'disabled'}>오늘 신규 ${newN}문장 테스트</button><button data-snext>새 10문장 뽑기</button></div></div>`;
 }
@@ -2085,6 +2114,8 @@ $('#histDlg').addEventListener('click',e=>{
   drawHist();
 });
 
+$('#resDlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-x-close'))return $('#resDlg').close();if(b.dataset.sp)speak(b.dataset.sp)});
+
 /* 홈: 전체 요약 */
 function renderHome(){
   const now=new Date(),t=today();
@@ -2128,12 +2159,16 @@ for(const v in RENDER)$('#v-'+v).onclick=e=>{
   if(d.known){commit(()=>{const w=db.words.find(w=>w.id===d.known);w.known=!w.known});return keep()}
   if(d.done){commit(()=>{const w=db.todos.find(w=>w.id===d.done);w.done=!w.done});return keep()}
   if('hide' in d){commit(()=>{db.settings.hideMoney=!db.settings.hideMoney});return keep()}
-  if(d.sp){if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(sentOf(d.sp)[0]);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}else toast('이 기기에서는 발음 듣기를 지원하지 않습니다.');return}
+  if(d.sp){speak(d.sp);return}
   if(d.srev){sRev.has(d.srev)?sRev.delete(d.srev):sRev.add(d.srev);renderEnglish();return keep()}
   if(d.sflag){commit(()=>{const x=db.srs[d.sflag]||{box:0,due:'',wrong:0,t:'',iv:0};x.box=0;x.iv=0;x.wrong++;x.due=today();x.t=today();db.srs[d.sflag]=x;dropToday(d.sflag)},'복습 퀴즈에 추가했어요.');return keep()}
   if(d.sknow){commit(()=>{applyRate(d.sknow,'easy',false);dropToday(d.sknow)},'쉬운 문장으로 표시했어요.');return keep()}
   if(d.ssave){const [en,ko]=sentOf(d.ssave);if(db.words.some(w=>w.word===en))return toast('이미 단어장에 있습니다.');commit(()=>{db.words.push({id:uid(),word:en,mean:ko,known:false});dropToday(d.ssave)},'단어장에 저장했습니다.');return keep()}
   if('sdone' in d){const ids=[...(db.sday.ids||[])];commit(()=>{db.studies.push({id:uid(),date:today(),skill:'문장',min:10,memo:'오늘의 10문장'});for(const id of ids)if(!db.srs[id])db.srs[id]={box:0,due:addDays(1),wrong:0,t:today(),iv:0}},'학습 기록을 저장하고 내일 복습을 예약했습니다.');return keep()}
+  if('sres' in d){rOpen=!rOpen;renderEnglish();return keep()}
+  if('qres' in d){sQuiz=null;rOpen=true;renderEnglish();return}
+  if('rexp' in d){rExp=!rExp;renderEnglish();return keep()}
+  if('rall' in d){openResAll();return}
   if('sset' in d){sSet=!sSet;renderEnglish();return keep()}
   if(d.srsw){const [k,v]=d.srsw.split(':');commit(()=>{db.settings.srsW={...db.settings.srsW,[k]:+v}});return keep()}
   if('snext' in d){commit(()=>{const ids=rollDay();db.sday={date:today(),from:0,ids,all:[...ids]}});return keep()}
@@ -2145,9 +2180,9 @@ for(const v in RENDER)$('#v-'+v).onclick=e=>{
     const q=sQuiz,id=q.ids[q.i],ok=q.res==='ok';
     if(ok)q.ok++;
     if(q.mode==='new'){
-      if(!db.srs[id])db.srs[id]={box:0,due:ok?addDays(1):today(),wrong:ok?0:1,t:today(),iv:0,r:''};
-      else if(!ok){const x=db.srs[id];x.wrong++;x.box=0;x.iv=0;x.due=today();x.t=today()}
-    }
+      if(!db.srs[id])db.srs[id]={box:0,due:ok?addDays(1):today(),wrong:ok?0:1,ok:ok?1:0,t:today(),iv:0,r:''};
+      else{const x=db.srs[id];if(ok)x.ok=(x.ok||0)+1;else{x.wrong++;x.box=0;x.iv=0;x.due=today();x.t=today()}}
+    }else if(q.mode==='redo'&&db.srs[id]){const x=db.srs[id];if(ok)x.ok=(x.ok||0)+1;else x.wrong++}
     q.more='';q.i++;q.show=false;q.ans='';q.res='';save();renderEnglish();return
   }
   if('qcheck' in d){const q=sQuiz,v=$('#qin').value;if(!normS(v))return toast('영어 문장을 입력하세요.');q.ans=v;q.res=normS(v)===normS(sentOf(q.ids[q.i])[0])?'ok':'no';q.show=true;renderEnglish();return keep()}
