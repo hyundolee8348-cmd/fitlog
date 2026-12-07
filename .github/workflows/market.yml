@@ -1,8 +1,10 @@
 name: market
 on:
   schedule:
-    - cron: '17 22 * * 1-5'
-    - cron: '41 9 * * 1-5'
+    - cron: '17 22 * * 1-5'   # 한국시간 화~토 07:17
+    - cron: '47 23 * * 1-5'   # 한국시간 화~토 08:47
+    - cron: '47 0 * * 2-6'    # 한국시간 화~토 09:47
+    - cron: '41 9 * * 1-5'    # 한국시간 월~금 18:41
   push:
     branches: [main]
   workflow_dispatch:
@@ -26,6 +28,7 @@ jobs:
       - name: build
         env:
           ECOS_KEY: ${{ secrets.ECOS_KEY }}
+          FRED_KEY: ${{ secrets.FRED_KEY }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           mkdir _site
