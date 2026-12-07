@@ -1650,6 +1650,11 @@ function trend(){
 const invSum=()=>{const value=sum(db.holds,'value'),cost=sum(db.holds,'cost'),known=db.holds.filter(h=>h.cost>0),base=sum(known,'cost'),gain=sum(known,'value')-base;return {value,cost,gain,rate:base?gain/base*100:null}};
 const gainText=s=>s.rate===null?'원금 미입력':`<span class="${s.gain>0?'up':s.gain<0?'down':''}">${db.settings.hideMoney?'':(s.gain>0?'+':'')+won(s.gain)+' '}(${s.rate>0?'+':''}${s.rate.toFixed(1)}%)</span>`;
 function renderInvest(){
+  renderInvest0();
+  $('#v-invest').insertAdjacentHTML('afterbegin',`<div class="card"><h2>시장 지표</h2>${marketHTML()}</div>`);
+  fetchAuto();fetchFx();
+}
+function renderInvest0(){
   const s=invSum(),kinds=KINDS.map(([k])=>[k,sum(db.holds.filter(h=>h.kind===k),'value')]).filter(k=>k[1]>0).sort((a,b)=>b[1]-a[1]);
   $('#v-invest').innerHTML=`
   <div class="card"><div class="row between head"><h2>총 평가금액</h2><button data-hide aria-pressed="${db.settings.hideMoney}">${db.settings.hideMoney?'금액 보기':'금액 가리기'}</button></div>
@@ -1899,7 +1904,7 @@ function sentCard(){
     quiz=`<p class="muted">${MODE[q.mode]} · ${q.i+1} / ${q.ids.length}${q.i>=q.n?' · 다시 보기':''}</p><p class="qk">${esc(ko)}</p>${body}<button data-qend style="margin-top:6px">그만하기</button>`}
   else quiz=due.length?`<button class="primary wide-btn" data-qstart>오늘의 복습 퀴즈 ${due.length}문장 시작</button>`:empty(all.length?'오늘 복습할 문장이 없습니다. 아래 "미리 풀기"로 앞당겨 공부할 수 있어요.':'문장을 학습하거나 "헷갈려요"를 누르면 복습 퀴즈에 들어갑니다.');
   const extra=q?'':`<div class="row" style="margin-top:8px"><button data-qahead>미리 풀기 (10문장)</button><button data-qredo ${redoN?'':'disabled'}>오늘 푼 복습 다시 풀기${redoN?` (${redoN})`:''}</button></div>`;
-  const setBox=sSet?`<div class="expl" style="margin-top:10px"><p><b>복습 간격 가중치</b></p><p class="muted">1(짧게)~5(길게), 3이 기본입니다. 아주 어려움은 항상 바로 다시 나옵니다.</p>${[['easy','쉬움'],['good','보통'],['hard','어려움']].map(([k,n])=>`<div class="row between" style="margin:6px 0"><span>${n}</span><span class="seg" style="margin:0">${[1,2,3,4,5].map(v=>`<button data-srsw="${k}:${v}" aria-pressed="${(db.settings.srsW?.[k]||3)===v}" aria-label="${SRSL[v-1]}">${v}</button>`).join('')}</span></div>`).join('')}<p class="muted">새 문장을 처음 풀면: 어려움 ${ivLabel(nextIv(null,'hard'))} · 보통 ${ivLabel(nextIv(null,'good'))} · 쉬움 ${ivLabel(nextIv(null,'easy'))} 뒤에 다시 나옵니다.</p></div>`:'';
+  const setBox=sSet?`<div class="expl" style="margin-top:10px"><p><b>복습 간격 가중치</b></p><p class="muted">1(짧게)~5(길게), 3이 기본입니다. 아주 어려움은 항상 바로 다시 나옵니다.</p>${[['easy','쉬움'],['good','보통'],['hard','어려움']].map(([k,n])=>`<div class="row between" style="margin:6px 0"><span>${n}</span><span class="seg" style="margin:0">${[1,2,3,4,5].map(v=>`<button data-srsw="${k}:${v}" aria-pressed="${(db.settings.srsW?.[k]||3)===v}" aria-label="${SRSL[v-1]}">${v}</button>`).join('')}</span></div>`).join('')}<p class="muted">새 문장을 처음 풀면: 어려움 ${ivLabel(nextIv(null,'hard'))} · 보통 ${ivLabel(nextIv(null,'good'))} · 쉬움 ${ivLabel(nextIv(null,'easy'))} 뒤에 다시 나옵니다.</p><button data-sreset class="danger" style="margin-top:8px">학습 이력 리셋</button></div>`:'';
   const total=d.all?.length||ids.length,cur=ids[0];
   let list;
   if(cur){const [en,ko]=sentOf(cur);
@@ -2013,7 +2018,7 @@ async function fetchAuto(manual){
     // 직접 입력한 값이 더 최근이면 유지
     for(const k of keys)if(!db.market[k]||inc[k].date>=db.market[k].date)db.market[k]=inc[k];
     save();
-    if(current==='home')renderHome();
+    if(current==='invest')renderInvest();
     return true;
   }catch(e){return false}
 }
@@ -2032,7 +2037,7 @@ async function fetchFx(manual){
     // 더 최근 날짜로 직접 입력한 값은 덮어쓰지 않는다
     if(old&&old.date>j.date){if(manual)toast('직접 입력한 환율이 더 최근이라 그대로 둡니다.');return}
     setMarket('fx',v,j.date);save();
-    if(current==='home')renderHome();
+    if(current==='invest')renderInvest();
     if(manual)toast(`환율을 가져왔습니다 (${j.date} 기준).`);
   }catch(e){if(manual)toast('환율을 가져오지 못했습니다. 지표 입력에서 직접 넣을 수 있습니다.')}
 }
@@ -2048,7 +2053,7 @@ function liveHTML(){
 }
 function toggleLive(){
   if(!liveOn&&!navigator.onLine)return toast('인터넷에 연결한 뒤 다시 눌러 주세요.');
-  liveOn=!liveOn;const y=scrollY;renderHome();scrollTo(0,y);
+  liveOn=!liveOn;const y=scrollY;renderInvest();scrollTo(0,y);
 }
 const NAVER_KOSPI='https://m.stock.naver.com/domestic/index/KOSPI/total';
 function openMarket(){
@@ -2200,9 +2205,7 @@ function renderHome(){
   <div class="rings"><button data-open="fit" aria-label="운동, 오늘 ${fitOk?'완료':'아직'}"><span class="ring ficons" style="--p:${fitOk?100:0};--c:#2e9e52">${fitOk?kinds.map(k=>ic(k)).join(''):'<b>–</b>'}</span>운동<small>${fitOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
   <button data-open="english" aria-label="영어, 오늘 ${e.p}%"><span class="ring" style="--p:${e.p};--c:#1f7ae0"><b>${e.p}%</b></span>영어<small>신규 ${e.nDone}/${e.nAll} · 복습 ${e.rDone}/${e.rTot}</small></button>
   <button data-open="cert" aria-label="자격증, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>자격증<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button></div>
-  ${sec('cal','운동·영어·자격증 달력',calHTML())}
-  ${sec('invest','투자',marketHTML()+(db.holds.length?`<h3>내 자산</h3><p class="big">${money(s.value)}</p><p>손익 ${gainText(s)}</p>`:empty('보유 자산을 추가하면 총액과 수익률이 보입니다.')),'invest')}`;
-  fetchAuto();fetchFx();
+  ${sec('cal','운동·영어·자격증 달력',calHTML())}`;
 }
 const RENDER={invest:renderInvest,english:renderEnglish,career:renderCareer,cert:renderCert};
 $('#v-home').onclick=e=>{
@@ -2217,6 +2220,8 @@ $('#v-english').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&
 for(const v in RENDER)$('#v-'+v).onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,y=scrollY,keep=()=>scrollTo(0,y);
+  if(d.hist)return openHist(d.hist);
+  if(d.mkt)return d.mkt==='edit'?openMarket():d.mkt==='live'?toggleLive():refreshMarket();
   if(d.gu){gUnit=+d.gu;renderEnglish();scrollTo(0,0);return}
   if('gback' in d){gUnit=0;renderEnglish();return keep()}
   if(d.gdone){const u=+d.gdone,ids=uIds(u);commit(()=>{db.studies.push({id:uid(),date:today(),skill:'문법',min:10,memo:'단원 '+u});for(const id of ids)if(!db.srs[id])db.srs[id]={box:0,due:addDays(1),wrong:0,t:today()}},'학습 기록을 저장하고 내일 복습을 예약했습니다.');return keep()}
@@ -2241,6 +2246,7 @@ for(const v in RENDER)$('#v-'+v).onclick=e=>{
   if(d.rbasis){rBasis=d.rbasis;store.set('fitlog.rbasis',rBasis);renderEnglish();return keep()}
   if(d.rdel){delWrong(d.rdel);return keep()}
   if('rclear' in d){clearWrong();return keep()}
+  if('sreset' in d){if(!confirm('문장 학습 이력을 모두 지울까요?\n복습 일정, 정답률, 틀린 문장, 오늘의 문장, 달력의 영어 표시가 초기화됩니다.\n단어장과 학습 시간 기록은 그대로 남습니다.'))return;sQuiz=null;sSet=false;rWrong=false;commit(()=>{db.srs={};db.sday={date:'',from:0,ids:null,all:null};db.edays=[]},'문장 학습 이력을 리셋했어요.');return keep()}
   if('sset' in d){sSet=!sSet;renderEnglish();return keep()}
   if(d.srsw){const [k,v]=d.srsw.split(':');commit(()=>{db.settings.srsW={...db.settings.srsW,[k]:+v}});return keep()}
   if('snext' in d){commit(()=>{const ids=rollDay();db.sday={date:today(),from:0,ids,all:[...ids]}});return keep()}
