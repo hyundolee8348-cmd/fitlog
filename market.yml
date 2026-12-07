@@ -1,0 +1,41 @@
+name: market
+on:
+  schedule:
+    - cron: '17 22 * * 1-5'   # 한국시간 화~토 07:17
+    - cron: '47 23 * * 1-5'   # 한국시간 화~토 08:47
+    - cron: '47 0 * * 2-6'    # 한국시간 화~토 09:47
+    - cron: '41 9 * * 1-5'    # 한국시간 월~금 18:41
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: build
+        env:
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}
+          FRED_KEY: ${{ secrets.FRED_KEY }}
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          mkdir _site
+          cp index.html manifest.webmanifest sw.js icon-*.png _site/
+          python3 fetch_market.py _site/market.json
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
