@@ -104,9 +104,9 @@ def sp500(since=SINCE):
         f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
-SOURCES = {'kospi': kospi, 'fx': fx, 'btc': btc,
+SOURCES = {'kospi': first(kospi, lambda s: yahoo('%5EKS11', s)), 'fx': fx, 'btc': btc,
            'gold': first(lambda s: yahoo('GC=F', s), lambda s: stooq('xauusd', s)),
-           'sp500': first(sp500, lambda s: yahoo('%5EGSPC', s)), 'nasdaq': nasdaq,
+           'sp500': first(sp500, lambda s: yahoo('%5EGSPC', s)), 'nasdaq': first(nasdaq, lambda s: yahoo('%5EIXIC', s)),
            'us10': lambda since=SINCE: treasury('10 Yr', since),
            'us2': lambda since=SINCE: treasury('2 Yr', since)}
 
