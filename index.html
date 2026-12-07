@@ -2074,7 +2074,7 @@ function saveMarket(data){
 
 /* 지표 히스토리: 자동 수집한 history.json을 눌렀을 때만 읽는다 */
 const HIST=[['spread','스프레드','%p'],['us10','10년물','%'],['us2','2년물','%'],['fx','원/달러','원'],['btc','비트코인($)',''],['nasdaq','나스닥',''],['kospi','코스피','']];
-const RANGES=[['1개월',1],['3개월',3],['1년',12],['5년',60],['10년',120],['전체',0]];
+const RANGES=[['1일',-1],['1주일',-7],['1개월',1],['3개월',3],['1년',12],['5년',60],['10년',120],['전체',0]];
 let histData=null,hKey='spread',hMonths=12,hBusy=false;
 async function openHist(key){
   hKey=key;
@@ -2120,8 +2120,9 @@ function drawHist(){
     box.innerHTML=head+`<p class="muted">${why}</p>`;return;
   }
   let from='';
-  if(hMonths){const [y,m,d]=all.at(-1)[0].split('-').map(Number);from=new Date(Date.UTC(y,m-1-hMonths,d)).toISOString().slice(0,10)}
-  const s=all.filter(r=>r[0]>=from);
+  if(hMonths>0){const [y,m,d]=all.at(-1)[0].split('-').map(Number);from=new Date(Date.UTC(y,m-1-hMonths,d)).toISOString().slice(0,10)}
+  else if(hMonths<-1){const [y,m,d]=all.at(-1)[0].split('-').map(Number);from=new Date(Date.UTC(y,m-1,d+hMonths)).toISOString().slice(0,10)}
+  const s=hMonths===-1?all.slice(-2):all.filter(r=>r[0]>=from);
   if(s.length<2){box.innerHTML=head+'<p class="muted">이 기간에는 데이터가 부족합니다.</p>';return}
   const show=v=>hKey==='btc'?'$'+Math.round(v).toLocaleString('en-US'):fix(v)+unit,dshow=v=>hKey==='btc'?'$'+Math.round(Math.abs(v)).toLocaleString('en-US'):fix(Math.abs(v))+unit,t=r=>Date.parse(r[0]),dot=d=>d.replaceAll('-','.');
   const lo=s.reduce((a,r)=>r[1]<a[1]?r:a),hi=s.reduce((a,r)=>r[1]>a[1]?r:a),diff=s.at(-1)[1]-s[0][1];
@@ -2138,7 +2139,7 @@ function drawHist(){
   if(s.length>600){const n=Math.ceil(s.length/300);pts=[];for(let i=0;i<s.length;i+=n){const g=s.slice(i,i+n),a=g.reduce((p,r)=>r[1]<p[1]?r:p),b=g.reduce((p,r)=>r[1]>p[1]?r:p);pts.push(...(a===b?[a]:[a,b].sort((p,q)=>p[0]<q[0]?-1:1)))}pts.push(s.at(-1))}
   const tick=v=>Math.abs(max-min)>50?comma(Math.round(v)):v.toFixed(2);
   const grid=[0,1,2,3].map(i=>{const v=min+pad+(max-min-pad*2)*i/3;return `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end">${tick(v)}</text>`}).join('');
-  const day=hMonths&&hMonths<=3,lab=r=>day?md(r[0]):r[0].slice(0,7).replace('-','.');
+  const day=hMonths<0||(hMonths&&hMonths<=3),lab=r=>day?md(r[0]):r[0].slice(0,7).replace('-','.');
   const zero=hKey==='spread'?`<rect x="${L}" y="${Y(0)}" width="${W-L-R}" height="${Math.max(0,H-B-Y(0))}" style="fill:var(--danger);opacity:.1"/><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--danger)" stroke-dasharray="4 3"/>`:'';
   const inv=hKey==='spread'?inversions(all).filter(x=>x.to>=from).reverse():[];
   const months=[...new Map(s.map(r=>[r[0].slice(0,7),r])).values()].reverse();
