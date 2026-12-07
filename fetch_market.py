@@ -65,12 +65,53 @@ def btc(since=SINCE):
         a = b + timedelta(days=1)
     return sorted(out.items())
 
-SOURCES = {'kospi': kospi, 'fx': fx, 'btc': btc, 'nasdaq': nasdaq,
+def yahoo(symbol, since=SINCE):
+    """야후 파이낸스 일별 종가(인증키 불필요)."""
+    p1 = int(datetime(since.year, since.month, since.day, tzinfo=timezone.utc).timestamp())
+    p2 = int(datetime.now(timezone.utc).timestamp()) + 86400
+    j = json.loads(get(f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}'
+        f'?period1={p1}&period2={p2}&interval=1d'))['chart']['result'][0]
+    out = {}
+    for t, v in zip(j['timestamp'], j['indicators']['quote'][0]['close']):
+        if v is not None:
+            out[datetime.fromtimestamp(t, timezone.utc).date().isoformat()] = float(v)
+    return sorted(out.items())
+
+def stooq(symbol, since=SINCE):
+    rows = csv.DictReader(io.StringIO(get(
+        f'https://stooq.com/q/d/l/?s={symbol}&d1={since:%Y%m%d}&d2={date.today():%Y%m%d}&i=d')))
+    return [(r['Date'], float(r['Close'])) for r in rows if r.get('Close')]
+
+def first(*loaders):
+    """앞의 출처가 실패하면 다음 출처로 넘어간다."""
+    def load(since=SINCE):
+        err = None
+        for f in loaders:
+            try:
+                s = f(since)
+                if s:
+                    return s
+            except Exception as e:
+                err = e
+        raise err or RuntimeError('데이터 없음')
+    return load
+
+def sp500(since=SINCE):
+    key = os.environ.get('FRED_KEY', '').strip()
+    if not key:
+        raise RuntimeError('FRED_KEY 없음')
+    j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=SP500'
+        f'&file_type=json&observation_start={since}&api_key={key}'))
+    return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
+
+SOURCES = {'kospi': kospi, 'fx': fx, 'btc': btc,
+           'gold': first(lambda s: yahoo('GC=F', s), lambda s: stooq('xauusd', s)),
+           'sp500': first(sp500, lambda s: yahoo('%5EGSPC', s)), 'nasdaq': nasdaq,
            'us10': lambda since=SINCE: treasury('10 Yr', since),
            'us2': lambda since=SINCE: treasury('2 Yr', since)}
 
 # 과거 데이터 시작일 (history.json)
-START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'nasdaq': date(1971, 2, 5),
+START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'gold': date(2000, 9, 1), 'sp500': date(1990, 1, 2), 'nasdaq': date(1971, 2, 5),
          'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2)}
 
 def published(name):
