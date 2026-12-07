@@ -1791,7 +1791,7 @@ function nextIv(x,r,relearn){
 const ivLabel=d=>d<=0?'바로':d===1?'내일':d>=60?`${Math.round(d/30)}개월`:`${d}일`;
 function applyRate(id,r,relearn,quiz){
   const x=db.srs[id]||{box:0,due:'',wrong:0,t:'',iv:0},d=nextIv(x,r,relearn);
-  if(r==='again')x.wrong++;else x.ok=(x.ok||0)+1;
+  if(r==='again'||r==='hard')x.wrong++;else x.ok=(x.ok||0)+1;
   x.iv=d;x.due=addDays(d);x.t=today();if(quiz)x.r=today();x.box=d>=21?5:d>=10?4:d>=4?3:d>=2?2:d>=1?1:0;
   db.srs[id]=x;
 }
@@ -1801,28 +1801,40 @@ const acc=x=>{const n=(x.ok||0)+x.wrong;return n?Math.round((x.ok||0)/n*100):nul
 const groupOf=id=>{if(id[0]==='u'){const u=+id.slice(1).split('-')[0];return 'Unit '+u+' '+UNITS.find(v=>v.u===u).t}return GRAM[+id.split('-')[0]].t};
 function resultStats(){
   const ids=Object.keys(db.srs).filter(sentOf),g={};let ok=0,bad=0;
-  for(const id of ids){const x=db.srs[id];ok+=x.ok||0;bad+=x.wrong;if(!(x.ok||0)+x.wrong&&!x.wrong)continue;const k=groupOf(id);g[k]=g[k]||{k,ok:0,wrong:0};g[k].ok+=x.ok||0;g[k].wrong+=x.wrong}
+  for(const id of ids){const x=db.srs[id];ok+=x.ok||0;bad+=x.wrong;if(!((x.ok||0)+x.wrong))continue;const k=groupOf(id);g[k]=g[k]||{k,ok:0,wrong:0};g[k].ok+=x.ok||0;g[k].wrong+=x.wrong}
   const groups=Object.values(g).filter(o=>o.ok+o.wrong).map(o=>({...o,rate:Math.round(o.ok/(o.ok+o.wrong)*100)})).sort((a,b)=>a.rate-b.rate||b.wrong-a.wrong);
   const list=ids.filter(id=>db.srs[id].wrong>0).sort((a,b)=>db.srs[b].wrong-db.srs[a].wrong||(acc(db.srs[a])??100)-(acc(db.srs[b])??100));
   return {groups,list,ok,bad,rate:ok+bad?Math.round(ok/(ok+bad)*100):null};
 }
-const badRow=id=>{const x=db.srs[id],[en,ko]=sentOf(id),a=acc(x);return `<div class="sent"><small class="muted">${esc(labelOf(id))}</small><b>${esc(en)}</b><div class="ko">${esc(ko)} · ${x.wrong}번 틀림${a!=null?` · 정답률 ${a}%`:''}</div><div class="sbtn"><button data-sp="${id}">듣기</button></div></div>`};
-const groupRow=g=>`<div class="goal"><div class="row between"><span>${esc(g.k)}</span><span class="muted">정답률 ${g.rate}% · 틀림 ${g.wrong}</span></div><div class="bar"><i style="width:${g.rate}%"></i></div></div>`;
+const badRow=id=>{const x=db.srs[id],[en,ko]=sentOf(id),n=(x.ok||0)+x.wrong;return `<div class="sent"><small class="muted">${esc(labelOf(id))}</small><b>${esc(en)}</b><div class="ko">${esc(ko)}</div><p class="muted" style="margin:2px 0">어려움·틀림 ${x.wrong}회 · 정답률 ${acc(x)}% (${x.ok||0}/${n})</p><div class="sbtn"><button data-sp="${id}">듣기</button><button data-rdel="${id}" class="danger">지우기</button></div></div>`};
+const groupRow=g=>`<div class="goal"><div class="row between"><span>${esc(g.k)}</span><b>${g.rate}% <span class="muted">(${g.ok}/${g.ok+g.wrong})</span></b></div><div class="bar"><i style="width:${g.rate}%"></i></div></div>`;
 function resPanel(){
   const r=resultStats();
-  if(r.rate===null)return `<div class="expl" style="margin-top:10px"><p>아직 결과가 없어요. 복습 퀴즈를 풀면 정답률과 약한 문법이 여기에 표시됩니다.</p></div>`;
+  if(!r.groups.length)return `<div class="expl" style="margin-top:10px"><p>아직 결과가 없어요. 복습 퀴즈를 풀면 문법별 정답률이 여기에 표시됩니다.</p></div>`;
   const more=r.list.slice(5,20);
-  return `<div class="expl" style="margin-top:10px"><p><b>전체 정답률 ${r.rate}%</b> <span class="muted">맞힘 ${r.ok} · 틀림 ${r.bad}</span></p></div>
-  <h3>약한 문법 카테고리</h3>${r.groups.filter(g=>g.wrong>0).slice(0,5).map(groupRow).join('')||empty('아직 틀린 문법이 없어요.')}
+  return `<div class="expl" style="margin-top:10px"><p class="muted">정답률 = 쉬움·보통 횟수 ÷ 복습한 테스트 횟수. 어려움·아주 어려움·"헷갈려요"는 틀린 것으로 셉니다. 복습한 테스트 ${r.ok+r.bad}회 중 ${r.ok}회가 쉬움·보통이었어요.</p></div>
+  <h3>약한 문법 카테고리 <span class="muted">낮은 순</span></h3>${r.groups.slice(0,5).map(groupRow).join('')}
   <h3>자주 틀린 문장 ${r.list.length?`<span class="muted">상위 5 / ${r.list.length}</span>`:''}</h3>${r.list.slice(0,5).map(badRow).join('')||empty('아직 틀린 문장이 없어요.')}
   ${rExp?more.map(badRow).join(''):''}
-  <div class="row" style="margin-top:8px">${more.length?`<button data-rexp aria-expanded="${rExp}">${rExp?'접기':`${more.length}개 더 보기`}</button>`:''}${r.list.length?`<button data-rall>전체 보기 (${r.list.length})</button>`:''}</div>`;
+  <div class="row" style="margin-top:8px">${more.length?`<button data-rexp aria-expanded="${rExp}">${rExp?'접기':`${more.length}개 더 보기`}</button>`:''}${r.list.length?`<button data-rall>전체 보기 (${r.list.length})</button><button data-rclear class="danger">틀린 목록 전체 지우기</button>`:''}</div>`;
 }
-function openResAll(){
-  const r=resultStats(),d=$('#resDlg');
-  d.innerHTML=`<div class="row between"><h2 style="margin:0">전체 결과</h2><button type="button" data-x-close>닫기</button></div>
-  ${r.rate===null?empty('아직 결과가 없어요.'):`<p><b>전체 정답률 ${r.rate}%</b> <span class="muted">맞힘 ${r.ok} · 틀림 ${r.bad}</span></p><h3>문법 카테고리별 정답률 (낮은 순)</h3>${r.groups.map(groupRow).join('')}<h3>틀린 문장 전체 ${r.list.length}개</h3>${r.list.map(badRow).join('')||empty('없음')}`}`;
-  d.showModal();
+function fillResDlg(){
+  const r=resultStats();
+  $('#resDlg').innerHTML=`<div class="row between"><h2 style="margin:0">전체 결과</h2><button type="button" data-x-close>닫기</button></div>
+  ${!r.groups.length?empty('아직 결과가 없어요.'):`<h3>문법 카테고리별 정답률 <span class="muted">낮은 순</span></h3>${r.groups.map(groupRow).join('')}<div class="row between" style="margin-top:12px"><h3 style="margin:0">틀린 문장 전체 ${r.list.length}개</h3>${r.list.length?'<button type="button" data-rclear class="danger">전체 지우기</button>':''}</div>${r.list.map(badRow).join('')||empty('없음')}`}`;
+}
+function openResAll(){fillResDlg();const d=$('#resDlg');if(!d.open)d.showModal()}
+function delWrong(id){
+  const x=db.srs[id];if(!x)return;const old=[x.ok||0,x.wrong];
+  commit(()=>{db.srs[id].ok=0;db.srs[id].wrong=0});
+  toast('목록에서 지웠어요.',()=>commit(()=>{db.srs[id].ok=old[0];db.srs[id].wrong=old[1]}));
+}
+function clearWrong(){
+  const snap={};for(const id of Object.keys(db.srs))if(sentOf(id)&&db.srs[id].wrong>0)snap[id]=[db.srs[id].ok||0,db.srs[id].wrong];
+  if(!Object.keys(snap).length||!confirm('틀린 문장 기록을 모두 지울까요? 해당 문장의 정답률 기록도 함께 지워집니다. 복습 일정은 그대로예요.'))return false;
+  commit(()=>{for(const id in snap){db.srs[id].ok=0;db.srs[id].wrong=0}});
+  toast('틀린 목록을 지웠어요.',()=>commit(()=>{for(const id in snap){db.srs[id].ok=snap[id][0];db.srs[id].wrong=snap[id][1]}}));
+  return true;
 }
 function speak(id){if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(sentOf(id)[0]);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}else toast('이 기기에서는 발음 듣기를 지원하지 않습니다.')}
 const MODE={due:'오늘 복습',ahead:'미리 풀기',redo:'오늘 복습 다시 풀기',new:'오늘 신규 테스트'};
@@ -2114,7 +2126,7 @@ $('#histDlg').addEventListener('click',e=>{
   drawHist();
 });
 
-$('#resDlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-x-close'))return $('#resDlg').close();if(b.dataset.sp)speak(b.dataset.sp)});
+$('#resDlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-x-close'))return $('#resDlg').close();if(b.dataset.sp)speak(b.dataset.sp);if(b.dataset.rdel){delWrong(b.dataset.rdel);fillResDlg()}if(b.hasAttribute('data-rclear')){if(clearWrong())fillResDlg()}});
 
 /* 홈: 전체 요약 */
 function renderHome(){
@@ -2169,6 +2181,8 @@ for(const v in RENDER)$('#v-'+v).onclick=e=>{
   if('qres' in d){sQuiz=null;rOpen=true;renderEnglish();return}
   if('rexp' in d){rExp=!rExp;renderEnglish();return keep()}
   if('rall' in d){openResAll();return}
+  if(d.rdel){delWrong(d.rdel);return keep()}
+  if('rclear' in d){clearWrong();return keep()}
   if('sset' in d){sSet=!sSet;renderEnglish();return keep()}
   if(d.srsw){const [k,v]=d.srsw.split(':');commit(()=>{db.settings.srsW={...db.settings.srsW,[k]:+v}});return keep()}
   if('snext' in d){commit(()=>{const ids=rollDay();db.sday={date:today(),from:0,ids,all:[...ids]}});return keep()}
