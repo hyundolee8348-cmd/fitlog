@@ -232,7 +232,7 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:9px;
 .market>button{display:block;min-width:0;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit}
 button.spread{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--text);font:inherit}
 .spread .more{display:block;font-size:12px;font-weight:600;color:var(--accent);margin:-4px 0 10px}
-.wx{padding:12px 14px}.wxbtn{width:100%;min-height:44px}.wxtop{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:0;text-align:left;color:var(--text);font:inherit;min-height:0}.wxem{font-size:38px;line-height:1}.wxt{flex:1;min-width:0}.wxt b{display:block;font-size:30px;letter-spacing:-.03em;line-height:1.05}.wxt small,.wxr small{display:block;font-size:12px;color:var(--muted)}.wxr{text-align:right;font-size:13px}.wxrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:14px}.dust{display:inline-flex;align-items:center;gap:5px}.dust i{width:9px;height:9px;border-radius:50%}.dust small{color:var(--muted)}.wx .src{margin:8px 0 0}.minis{display:grid;gap:8px;margin:10px 0}.mini{display:block;width:100%;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit;min-height:0}.mini b{font-size:16px}.mini svg{display:block;width:100%;height:84px;margin:4px 0}.mini .muted{font-size:12px}.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
+.top2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;align-items:stretch}.top2>.card,.top2>.rings{margin:0;min-width:0}.top2 .rings{padding:10px 4px 8px;gap:2px;align-content:center;font-size:12px}.top2 .rings small{display:none}.top2 .ring{width:44px;height:44px;margin-bottom:3px;font-size:11px}.top2 .ring::before{inset:5px}.top2 .ring.ficons{padding:5px;gap:1px}.top2 .ficons .xi{width:12px;height:12px;border-radius:4px}.top2 .ficons .xi svg{width:9px;height:9px}.wx{padding:10px 12px}.wxp{margin:2px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wxbtn{width:100%;min-height:44px}.wxtop{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:0;text-align:left;color:var(--text);font:inherit;min-height:0}.wxem{font-size:28px;line-height:1}.wxt{flex:1;min-width:0}.wxt b{display:block;font-size:24px;letter-spacing:-.03em;line-height:1.05}.wxt small,.wxr small{display:block;font-size:12px;color:var(--muted)}.wxr{text-align:right;font-size:13px}.wxrow{display:flex;flex-wrap:wrap;gap:2px 8px;margin:4px 0 0;font-size:12px}.dust{display:inline-flex;align-items:center;gap:5px}.dust i{width:9px;height:9px;border-radius:50%}.dust small{color:var(--muted)}.wx .src{margin:8px 0 0}.minis{display:grid;gap:8px;margin:10px 0}.mini{display:block;width:100%;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit;min-height:0}.mini b{font-size:16px}.mini svg{display:block;width:100%;height:84px;margin:4px 0}.mini .muted{font-size:12px}.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
 .hchips button{flex:1 0 auto;padding:8px 10px;font-size:13px;min-height:36px}
 .hchips button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 #histDlg svg{display:block;width:100%;height:auto;touch-action:pan-y;font-size:10px;fill:var(--muted)}
@@ -1976,6 +1976,7 @@ function renderCert(){
 }
 
 /* ---------- 시장 지표 ---------- */
+const pct=(d,base)=>base>0?` (${fix(Math.abs(d/base*100))}%)`:'';
 const pv=(k,v,u='')=>k==='btc'?'$'+Math.round(v).toLocaleString('en-US'):k==='gold'?'$'+fix(v):fix(v)+u;
 const fix=n=>n.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function setMarket(key,v,date){
@@ -1988,7 +1989,7 @@ function marketHTML(){
     const x=m[k];
     if(!x)return `<small>${name}</small><b>-</b><em>${k==='fx'?'불러오는 중이거나 미입력':'미입력'}</em>`;
     const diff=x.prev?x.v-x.prev:0,old=-dayDiff(x.date);
-    return `<small>${name}</small><b>${pv(k,x.v,unit(k))}</b><em>${diff?`<span class="${diff>0?'up':'down'}">${diff>0?'▲':'▼'}${pv(k,Math.abs(diff))}</span> `:''}<span class="${old>5?'stale':''}">${md(x.date)}${old>5?' 오래됨':''}</span></em>`;
+    return `<small>${name}</small><b>${pv(k,x.v,unit(k))}</b><em>${diff?`<span class="${diff>0?'up':'down'}">${diff>0?'▲':'▼'}${pv(k,Math.abs(diff))}${pct(diff,x.prev)}</span> `:''}<span class="${old>5?'stale':''}">${md(x.date)}${old>5?' 오래됨':''}</span></em>`;
   };
   let spread='<p class="muted">10년물과 2년물 금리를 넣으면 역전까지 남은 폭을 계산합니다.</p>';
   if(m.us10&&m.us2){
@@ -2129,7 +2130,7 @@ function miniHist(k){
   const f=v=>pv(k,v,unit),diff=last[1]-sr[0][1];
   return `<button type="button" class="mini" data-hist="${k}"><div class="row between"><span>${name}</span><b>${f(last[1])}</b></div>
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${k==='spread'?`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)" stroke-dasharray="3 3" stroke-width=".8"/>`:''}${lines.map(l=>pl(l.p,l.c,1)).join('')}${pl(sr,'var(--accent)',1.8)}</svg>
-    <div class="row between muted"><span>최근 ${MINI_M}개월 <span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${pv(k,Math.abs(diff),unit)}</span></span><span>${ma?'20·60·120일선':''}</span></div></button>`;
+    <div class="row between muted"><span>최근 ${MINI_M}개월 <span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${pv(k,Math.abs(diff),k.startsWith('us')?'%p':unit)}${k==='spread'?'':pct(diff,sr[0][1])}</span></span><span>${ma?'20·60·120일선':''}</span></div></button>`;
 }
 function minisHTML(){
   const h=HIST.map(x=>miniHist(x[0])).join('');
@@ -2152,7 +2153,7 @@ function drawHist(){
   else if(hMonths<-1){const [y,m,d]=all.at(-1)[0].split('-').map(Number);from=new Date(Date.UTC(y,m-1,d+hMonths)).toISOString().slice(0,10)}
   const s=hMonths===-1?all.slice(-2):all.filter(r=>r[0]>=from);
   if(s.length<2){box.innerHTML=head+'<p class="muted">이 기간에는 데이터가 부족합니다.</p>';return}
-  const show=v=>pv(hKey,v,unit),dshow=v=>pv(hKey,Math.abs(v),unit),t=r=>Date.parse(r[0]),dot=d=>d.replaceAll('-','.');
+  const show=v=>pv(hKey,v,unit),dshow=v=>pv(hKey,Math.abs(v),hKey.startsWith('us')?'%p':unit),t=r=>Date.parse(r[0]),dot=d=>d.replaceAll('-','.');
   const lo=s.reduce((a,r)=>r[1]<a[1]?r:a),hi=s.reduce((a,r)=>r[1]>a[1]?r:a),diff=s.at(-1)[1]-s[0][1];
   const maOn=['us10','us2','fx','btc','gold','sp500'].includes(hKey),MAN=[[20,'#e8890c'],[60,'#2e9e52'],[120,'#8b55d6']],maMap={};
   if(maOn){const idx=new Map(all.map((r,i)=>[r[0],i])),cum=[0];all.forEach(r=>cum.push(cum.at(-1)+r[1]));
@@ -2179,7 +2180,7 @@ function drawHist(){
     <line class="cur" y1="${T}" y2="${H-B}" style="stroke:var(--muted)"/><circle class="cur" r="4" style="fill:var(--accent);stroke:var(--card)" stroke-width="2"/>
     <text x="${L}" y="${H-4}">${lab(s[0])}</text><text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${lab([new Date((t0+t1)/2).toISOString()])}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${lab(last)}</text></svg>
   <p class="muted">그래프를 누르거나 밀면 날짜별 값이 보입니다.</p>
-  <table><tr><td>기간 변화</td><td><span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${dshow(diff)}</span></td></tr>
+  <table><tr><td>기간 변화</td><td><span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${dshow(diff)}${hKey==='spread'?'':pct(diff,s[0][1])}</span></td></tr>
     <tr><td>최고</td><td>${show(hi[1])} (${dot(hi[0])})</td></tr><tr><td>최저</td><td>${show(lo[1])} (${dot(lo[0])})</td></tr></table>
   ${maOn?`<h3>이동평균선</h3><p class="mak">${MAN.map(([n,c])=>`<span><u style="background:${c}"></u>${n}일</span>`).join('')}</p><table>${MAN.map(([n])=>{const v=maMap[n].get(last[0]);return `<tr><td>${n}일선</td><td>${v==null?'데이터 부족':`${show(v)} · 현재 ${last[1]>=v?'위':'아래'} (${last[1]-v>=0?'+':'-'}${dshow(last[1]-v)})`}</td></tr>`}).join('')}</table>`:''}
   ${hKey==='spread'?`<h3>역전 구간</h3>${inv.length?`<table><tr><th>기간</th><th>최저</th></tr>${inv.map(x=>`<tr><td>${dot(x.from)} ~ ${x.open?'현재':dot(x.to)}</td><td>${Math.round(x.min*100)}bp</td></tr>`).join('')}</table>`:'<p class="muted">이 기간에는 역전이 없었습니다.</p>'}`:''}
@@ -2260,16 +2261,14 @@ async function wxLoad(manual){
   wxBusy=false;wxDraw();
 }
 function wxHTML(){
-  if(!wx)return `<div class="card wx" id="wx"><button type="button" class="wxbtn" data-wx="1">${wxBusy?'불러오는 중…':'📍 현재 위치 날씨·미세먼지 보기'}</button></div>`;
+  if(!wx)return `<div class="card wx" id="wx"><button type="button" class="wxbtn" data-wx="1">${wxBusy?'불러오는 중…':'📍 현재 위치 날씨'}</button></div>`;
   const [lab,em]=WXC(wx.code),r=Math.round,hm=new Date(wx.at).toTimeString().slice(0,5);
-  const dust=(n,v,cut)=>{if(v==null)return '';const [g,c]=DUST(v,cut);return `<span class="dust"><i style="background:${c}"></i>${n} ${g} <small>${r(v)}</small></span>`};
-  return `<div class="card wx" id="wx"><button type="button" class="wxtop" data-wx="1" aria-label="날씨 새로고침">
-    <span class="wxem">${wx.code===0&&!wx.day?'🌙':em}</span>
-    <span class="wxt"><b>${r(wx.t)}°</b><small>${lab} · 체감 ${r(wx.feel)}°</small></span>
-    <span class="wxr"><b>${wx.place}</b><small>${wxBusy?'새로고침 중…':hm+' 기준'}</small></span></button>
-    <div class="wxrow"><span>최고 <b>${r(wx.hi)}°</b> 최저 <b>${r(wx.lo)}°</b></span><span>비 <b>${wx.pop??0}%</b></span></div>
-    <div class="wxrow">${dust('미세먼지',wx.pm10,[30,80,150])}${dust('초미세먼지',wx.pm25,[15,35,75])}${wx.pm10==null&&wx.pm25==null?'<span class="muted">미세먼지 정보를 가져오지 못했습니다</span>':''}</div>
-    <p class="muted src">Open-Meteo 예측 모델 값이라 에어코리아 측정값과 다를 수 있어요.</p></div>`;
+  const dust=(n,v,cut)=>{if(v==null)return '';const [g,c]=DUST(v,cut);return `<span class="dust"><i style="background:${c}"></i>${n} ${g}</span>`};
+  return `<div class="card wx" id="wx" title="Open-Meteo 예측 모델 값이라 에어코리아 측정값과 다를 수 있어요."><button type="button" class="wxtop" data-wx="1" aria-label="${wx.place} 날씨 새로고침, ${hm} 기준">
+    <span class="wxem">${wx.code===0&&!wx.day?'🌙':em}</span><span class="wxt"><b>${r(wx.t)}°</b><small>${lab}</small></span></button>
+    <p class="wxp">${wxBusy?'새로고침 중…':wx.place}</p>
+    <p class="wxrow">${r(wx.lo)}° / ${r(wx.hi)}° · 비 ${wx.pop??0}%</p>
+    <div class="wxrow">${dust('미세',wx.pm10,[30,80,150])}${dust('초미세',wx.pm25,[15,35,75])}${wx.pm10==null&&wx.pm25==null?'<span class="muted">먼지 정보 없음</span>':''}</div></div>`;
 }
 function wxDraw(){const el=$('#wx');if(el&&current==='home')el.outerHTML=wxHTML()}
 function renderHome(){
@@ -2279,10 +2278,10 @@ function renderHome(){
   const LOOK={invest:['#4f5bd5','M4 17l5-5 4 3 7-8M15 7h5v5'],cal:['#1f7ae0','M5 5h14v15H5zM5 10h14M9 3v4M15 3v4']};
   const sec=(v,title,body,open)=>`<div class="card sum">${open?`<button class="sumhead" data-open="${open}">`:'<div class="sumhead">'}<span class="ic" style="--c:${LOOK[v][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LOOK[v][1]}"/></svg></span><h2>${title}</h2>${open?'<span class="chev"></span></button>':'</div>'}${body}</div>`;
   $('#v-home').innerHTML=`
-  ${wxHTML()}
+  <div class="top2">${wxHTML()}
   <div class="rings"><button data-open="fit" aria-label="운동, 오늘 ${fitOk?'완료':'아직'}"><span class="ring ficons" style="--p:${fitOk?100:0};--c:#2e9e52">${fitOk?kinds.map(k=>ic(k)).join(''):'<b>–</b>'}</span>운동<small>${fitOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
   <button data-open="english" aria-label="영어, 오늘 ${e.p}%"><span class="ring" style="--p:${e.p};--c:#1f7ae0"><b>${e.p}%</b></span>영어<small>신규 ${e.nDone}/${e.nAll} · 복습 ${e.rDone}/${e.rTot}</small></button>
-  <button data-open="cert" aria-label="자격증, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>자격증<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button></div>
+  <button data-open="cert" aria-label="자격증, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>자격증<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button></div></div>
   ${sec('cal','운동·영어·자격증 달력',calHTML())}`;
   wxLoad();
 }
