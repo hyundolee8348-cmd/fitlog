@@ -232,7 +232,7 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:9px;
 .market>button{display:block;min-width:0;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit}
 button.spread{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--text);font:inherit}
 .spread .more{display:block;font-size:12px;font-weight:600;color:var(--accent);margin:-4px 0 10px}
-.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
+.minis{display:grid;gap:8px;margin:10px 0}.mini{display:block;width:100%;text-align:left;background:var(--soft);border:0;border-radius:16px;padding:10px 12px;color:var(--text);font:inherit;min-height:0}.mini b{font-size:16px}.mini svg{display:block;width:100%;height:84px;margin:4px 0}.mini .muted{font-size:12px}.hchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
 .hchips button{flex:1 0 auto;padding:8px 10px;font-size:13px;min-height:36px}
 .hchips button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 #histDlg svg{display:block;width:100%;height:auto;touch-action:pan-y;font-size:10px;fill:var(--muted)}
@@ -1652,7 +1652,7 @@ const gainText=s=>s.rate===null?'원금 미입력':`<span class="${s.gain>0?'up'
 function renderInvest(){
   renderInvest0();
   $('#v-invest').insertAdjacentHTML('afterbegin',`<div class="card"><h2>시장 지표</h2>${marketHTML()}</div>`);
-  fetchAuto();fetchFx();
+  fetchAuto();fetchFx();loadHist();
 }
 function renderInvest0(){
   const s=invSum(),kinds=KINDS.map(([k])=>[k,sum(db.holds.filter(h=>h.kind===k),'value')]).filter(k=>k[1]>0).sort((a,b)=>b[1]-a[1]);
@@ -1998,7 +1998,7 @@ function marketHTML(){
       <p>${g>0?`정상 구간. <b>${g}bp</b> 더 줄면 역전됩니다.`:g<0?`<b class="up">역전 중.</b> ${-g}bp 올라야 해소됩니다.`:'<b>0bp</b>, 역전 경계입니다.'}${m.us10.date!==m.us2.date?' <span class="muted">(두 금리의 기준일이 다릅니다)</span>':''}</p><span class="more">눌러서 기간별 히스토리 보기 ›</span></button>`;
   }
   const wrap=m=>m[0]==='kospi'?`<a href="${NAVER_KOSPI}" target="_blank" rel="noopener">${cell(m)}</a>`:`<button type="button" data-hist="${m[0]}">${cell(m)}</button>`;
-  return `<div class="market">${MKT.map(wrap).join('')}</div>${spread}
+  return `<div class="market">${MKT.map(wrap).join('')}</div>${spread}${minisHTML()}
     <div class="row mkbtn"><button data-mkt="edit">지표 입력</button><button data-mkt="fx">새로고침</button></div>
     <div class="row mkbtn"><button data-hist="spread">금리·환율·지수 히스토리</button></div>
     <div class="row mkbtn"><button data-mkt="live" aria-expanded="${liveOn}">${liveOn?'실시간 시세 닫기':'실시간 환율·나스닥100 보기'}</button></div>${liveHTML()}
@@ -2080,8 +2080,12 @@ async function openHist(key){
   hKey=key;
   const d=$('#histDlg');if(!d.open)d.showModal();
   drawHist();
+  loadHist();
+}
+async function loadHist(){
+  const d=$('#histDlg');
   if(histData||hBusy||!location.protocol.startsWith('http'))return;
-  hBusy=true;drawHist();
+  hBusy=true;if(d.open)drawHist();
   try{
     const res=await fetch('history.json',{cache:'no-cache'});
     if(!res.ok)throw 0;
@@ -2090,6 +2094,7 @@ async function openHist(key){
     histData=out;
   }catch(e){}
   hBusy=false;if(d.open)drawHist();
+  if(histData&&$('#v-invest').classList.contains('on')&&!d.open)renderInvest();
 }
 function histSeries(key){
   if(!histData)return [];
@@ -2106,6 +2111,28 @@ function inversions(s){
     cur.days++;last=i;cur.open=i>s.length-2;
   });
   return out.filter(x=>x.days>=5);
+}
+const MINI_M=3,MAC=[[20,'#e8890c'],[60,'#2e9e52'],[120,'#8b55d6']];
+function miniHist(k){
+  const all=histSeries(k);if(all.length<2)return '';
+  const [,name,unit]=HIST.find(x=>x[0]===k),last=all.at(-1),[y,m,d]=last[0].split('-').map(Number),from=new Date(Date.UTC(y,m-1-MINI_M,d)).toISOString().slice(0,10);
+  const sr=all.filter(r=>r[0]>=from);if(sr.length<2)return '';
+  const ma=['us10','us2','fx','btc'].includes(k),idx=new Map(all.map((r,i)=>[r[0],i])),cum=[0];all.forEach(r=>cum.push(cum.at(-1)+r[1]));
+  const lines=ma?MAC.map(([n,c])=>({c,p:sr.filter(r=>idx.get(r[0])+1>=n).map(r=>{const i=idx.get(r[0])+1;return [r[0],(cum[i]-cum[i-n])/n]})})):[];
+  let lo=Math.min(...sr.map(r=>r[1])),hi=Math.max(...sr.map(r=>r[1]));
+  if(k==='spread'){lo=Math.min(lo,0);hi=Math.max(hi,0)}
+  lines.forEach(l=>l.p.forEach(r=>{lo=Math.min(lo,r[1]);hi=Math.max(hi,r[1])}));
+  const pad=(hi-lo||1)*.08;lo-=pad;hi+=pad;
+  const W=340,H=84,t0=Date.parse(sr[0][0]),t1=Date.parse(sr.at(-1)[0]),X=v=>4+(Date.parse(v)-t0)/(t1-t0||1)*(W-8),Y=v=>4+(hi-v)/(hi-lo)*(H-8);
+  const pl=(p,c,w)=>p.length>1?`<polyline points="${p.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`:'';
+  const f=v=>k==='btc'?'$'+Math.round(v).toLocaleString('en-US'):fix(v)+unit,diff=last[1]-sr[0][1];
+  return `<button type="button" class="mini" data-hist="${k}"><div class="row between"><span>${name}</span><b>${f(last[1])}</b></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${k==='spread'?`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)" stroke-dasharray="3 3" stroke-width=".8"/>`:''}${lines.map(l=>pl(l.p,l.c,1)).join('')}${pl(sr,'var(--accent)',1.8)}</svg>
+    <div class="row between muted"><span>최근 ${MINI_M}개월 <span class="${diff>0?'up':diff<0?'down':''}">${diff>0?'▲':diff<0?'▼':''}${k==='btc'?'$'+Math.round(Math.abs(diff)).toLocaleString('en-US'):fix(Math.abs(diff))+unit}</span></span><span>${ma?'20·60·120일선':''}</span></div></button>`;
+}
+function minisHTML(){
+  const h=HIST.map(x=>miniHist(x[0])).join('');
+  return h?`<div class="minis">${h}</div>`:'';
 }
 function drawHist(){
   const [,name,unit]=HIST.find(x=>x[0]===hKey),box=$('#histDlg');
