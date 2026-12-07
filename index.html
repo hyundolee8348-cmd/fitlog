@@ -1655,7 +1655,7 @@ const gainText=s=>s.rate===null?'원금 미입력':`<span class="${s.gain>0?'up'
 function renderInvest(){
   renderInvest0();
   $('#v-invest').insertAdjacentHTML('afterbegin',`<div class="card"><h2>시장 지표</h2>${marketHTML()}</div>`);
-  fetchAuto();fetchFx();loadHist();
+  fetchAuto();fetchFx();fetchBtc();loadHist();
 }
 function renderInvest0(){
   const s=invSum(),kinds=KINDS.map(([k])=>[k,sum(db.holds.filter(h=>h.kind===k),'value')]).filter(k=>k[1]>0).sort((a,b)=>b[1]-a[1]);
@@ -2087,7 +2087,7 @@ function marketHTML(){
     <div class="row mkbtn"><button data-mkt="edit">지표 입력</button><button data-mkt="fx">새로고침</button></div>
     <div class="row mkbtn"><button data-hist="spread">금리·환율·지수 히스토리</button></div>
     <div class="row mkbtn"><button data-mkt="live" aria-expanded="${liveOn}">${liveOn?'실시간 시세 닫기':'실시간 환율·나스닥100 보기'}</button></div>${liveHTML()}
-    <p class="muted src">${autoOn?'하루 두 번 자동 수집한 종가·기준환율입니다(실시간 아님). 확인: ':'환율만 자동(Frankfurter 기준환율, 실시간 아님). 나머지는 확인 후 입력: '}${MKT.filter(x=>x[3]).map(x=>`<a href="${x[3]}" target="_blank" rel="noopener">${x[0]==='us10'?'미 국채':x[1]}</a>`).join(' · ')}</p>`;
+    <p class="muted src">${autoOn?'비트코인은 실시간(코인베이스), 나머지는 자동 수집한 값(장중 약 30분 간격, 15분 이상 지연될 수 있음)입니다. 확인: ':'환율만 자동(Frankfurter 기준환율, 실시간 아님). 나머지는 확인 후 입력: '}${MKT.filter(x=>x[3]).map(x=>`<a href="${x[3]}" target="_blank" rel="noopener">${x[0]==='us10'?'미 국채':x[1]}</a>`).join(' · ')}</p>`;
 }
 let fxTried=0,autoTried=0,autoOn=false;
 // 웹에 올린 경우: 같은 위치의 market.json(자동 수집 결과)을 읽는다
@@ -2107,7 +2107,25 @@ async function fetchAuto(manual){
     return true;
   }catch(e){return false}
 }
+// 비트코인은 코인베이스 공개 시세를 앱에서 바로 읽는다(실시간)
+let btcTried=0;
+async function fetchBtc(force){
+  if(!force&&Date.now()-btcTried<20e3)return;
+  btcTried=Date.now();
+  try{
+    const res=await fetch('https://api.exchange.coinbase.com/products/BTC-USD/ticker',{cache:'no-store',signal:AbortSignal.timeout?.(8000)});
+    const j=await res.json(),v=num(j?.price);
+    if(!res.ok||!(v>0)||v>1e8)throw 0;
+    setMarket('btc',v,new Date().toISOString().slice(0,10));
+    if(current==='invest'&&!document.querySelector('dialog[open]')&&!document.hidden){const y=scrollY;renderInvest0Market();scrollTo(0,y)}
+  }catch(e){}
+}
+function renderInvest0Market(){
+  const c=$('#v-invest .card');if(c)c.innerHTML=`<h2>시장 지표</h2>${marketHTML()}`;
+}
+setInterval(()=>{if(current==='invest'&&!document.hidden)fetchBtc()},30e3);
 async function refreshMarket(){
+  fetchBtc(true);
   const ok=await fetchAuto(true);
   if(ok)return toast('최신 수집 값을 불러왔습니다.');
   fetchFx(true);
