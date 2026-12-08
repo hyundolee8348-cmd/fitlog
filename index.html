@@ -268,6 +268,7 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .cal .cws{grid-column:1/-1;min-height:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 8px;border-radius:8px;background:none;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);text-align:left}.cws .cwv{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:flex-end}.cws em{font-style:normal}.cws em b{font-weight:700;color:var(--text)}.cws i{font-style:normal}
 .cws.cwm{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--soft);border:0;font-size:13px;color:var(--text);font-weight:600}
 .wsel{margin:0 0 10px;gap:8px}.wsel select{flex:1;min-width:0;text-align:center;font-weight:700;font-size:15px}.wsel button{min-width:44px}.wsel button:disabled{opacity:.35}
+.mstat{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 0;text-align:center}.mstat div{background:var(--soft);border-radius:12px;padding:8px 2px}.mstat dt{font-size:11px;color:var(--muted)}.mstat dd{margin:2px 0 0;font-size:15px;font-weight:700}
 </style>
 </head>
 <body>
@@ -924,6 +925,7 @@ $('#courses').onclick=e=>{
 let wkOff=0;
 let calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
+function bestRun(rs){const ds=[...new Set(rs.map(r=>r.date.slice(0,10)))].sort();let best=0,cur=0,prev=null;for(const d of ds){const t=new Date(d+'T00:00:00').getTime();cur=prev!==null&&Math.round((t-prev)/864e5)===1?cur+1:1;prev=t;if(cur>best)best=cur}return best}
 function streak(){
   const days=new Set(db.records.map(r=>r.date.slice(0,10))),d=new Date();let n=0;
   if(!days.has(ymd(d)))d.setDate(d.getDate()-1);
@@ -952,13 +954,15 @@ function renderFit(){
     if((first+d)%7===0||d===last){cells+=sumLine(wrs,`${m+1}/${ws}~${m+1}/${d} 주간`);wrs=[];ws=d+1}
   }
   const monthSum=sumLine(mrs,`${m+1}월 총`).replace('class="cws"','class="cws cwm"');
+  const mk=mrs.reduce((a,r)=>a+(r.kcal||0),0),mdays=new Set(mrs.map(r=>r.date.slice(0,10))).size,mkg=mk/7700;
+  const monthStat=`<dl class="mstat"><div><dt>운동일</dt><dd>${mdays}일</dd></div><div><dt>총 칼로리</dt><dd>${comma(Math.round(mk))}</dd></div><div><dt>체지방 환산</dt><dd>${mkg.toFixed(2)}kg</dd></div><div><dt>최장 연속</dt><dd>${bestRun(mrs)}일</dd></div></dl><p class="muted" style="font-size:11px;margin:6px 2px 0">체지방 1kg ≈ 7,700kcal 기준 (식단 변화는 반영되지 않음)</p>`;
   $('#v-fit').innerHTML=`
   <div class="card"><div class="ghd"><h2>${ic('target')}주간 목표</h2><span class="gstreak">(운동일 <b>${days}${g.count?`/${g.count}`:''}일</b> · 연속 <b>${streak()}일</b> · <b>${comma(kcal)}${g.kcal?`/${comma(g.kcal)}`:''}</b>kcal)</span></div><div class="gg">${goal('러닝',+kmOf('run').toFixed(1),g.km,'km','run')}${goal('걷기',+kmOf('walk').toFixed(1),g.walkKm,'km','walk')}${goal('실내자전거',+kmOf('bike').toFixed(1),g.bikeKm,'km','bike')}${goal('웨이트',Math.round(of('weight').reduce((a,r)=>a+volume(r),0)),g.weightKg,'kg','weight')}</div></div>
   <div class="card week"><div class="row between wsel"><button type="button" data-wk="-1" aria-label="이전 주">‹</button><select id="wkSel" aria-label="주 선택">${Array.from({length:53},(_,i)=>{const o=-i,a=new Date(monday(new Date()));a.setDate(a.getDate()+o*7);const b=new Date(a);b.setDate(b.getDate()+6);return `<option value="${o}"${o===wkOff?' selected':''}>${o===0?'이번 주':o===-1?'지난주':''} ${a.getMonth()+1}/${a.getDate()}~${b.getMonth()+1}/${b.getDate()}</option>`}).join('')}</select><button type="button" data-wk="1" aria-label="다음 주"${wkOff>=0?' disabled':''}>›</button></div><div class="strip">${strip}</div>${weekRows}
-    <dl><div><dt>${ic('cal')}운동일</dt><dd>${days}일</dd></div><div><dt>${ic('flame','#d9731a')}칼로리</dt><dd>${comma(kcal)}</dd></div><div><dt>${ic('bolt','#b8860b')}연속 기록</dt><dd>${streak()}일</dd></div></dl></div>
+    <dl><div><dt>${ic('cal')}운동일</dt><dd>${days}일</dd></div><div><dt>${ic('flame','#d9731a')}칼로리</dt><dd>${comma(kcal)}</dd></div><div><dt>${ic('bolt','#b8860b')}연속 기록</dt><dd>${bestRun(wk)}일</dd></div></dl></div>
   <div class="cols"><div class="card" style="align-self:start">
     <div class="row between"><button data-month="-1" aria-label="이전 달">‹</button><h2 style="margin:0">${y}년 ${m+1}월</h2><button data-month="1" aria-label="다음 달">›</button></div>
-    <div class="cal" style="margin-top:8px">${cells}</div>${monthSum}
+    <div class="cal" style="margin-top:8px">${cells}</div>${monthSum}${monthStat}
     <div class="row muted" style="margin-top:8px">${Object.entries(TYPES).map(([k,v])=>`<span><b style="color:var(--c-${k})">${SHORT[k]}</b> ${v}</span>`).join('')}</div>
   </div></div>`;
 }
