@@ -1710,9 +1710,9 @@ function snapshot(){
   db.snaps=[...db.snaps.filter(x=>x.date!==s.date),s].sort((a,b)=>a.date.localeCompare(b.date));
 }
 function commit(mutate,msg,holdsChanged){
-  const before=JSON.stringify(db);mutate();if(holdsChanged)snapshot();
+  const before=JSON.stringify(db),y=scrollY;mutate();if(holdsChanged)snapshot();
   if(!save()){db=cleanDB(JSON.parse(before));return false}
-  go(current);
+  go(current);scrollTo(0,y);
   if(msg)toast(msg);
   return true;
 }
@@ -3073,7 +3073,7 @@ function renderHome(){
   ${bakHTML()}`;
   wxLoad();
 }
-function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focus();commit(()=>{db.todos=db.todos||[];db.todos.push({id:uid(),text:v.slice(0,100),done:false})})}
+function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focus();commit(()=>{db.todos=db.todos||[];db.todos.push({id:uid(),text:v.slice(0,100),done:false})});$('#tdIn')?.focus({preventScroll:true})}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
 const RENDER={invest:renderInvest,cert:renderCert};
 $('#v-home').onclick=e=>{
