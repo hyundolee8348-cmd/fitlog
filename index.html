@@ -493,8 +493,14 @@ function cleanRecord(r){
   const o={id:okId(r.id)?r.id:uid(),type:r.type,date:r.date.slice(0,16),sex:['m','f'].includes(r.sex)?r.sex:'',cond:Math.min(5,Math.max(1,num(r.cond)||3)),
     course:str(r.course,80),memo:str(r.memo),weather:str(r.weather,30),gear:str(r.gear,60),temp:Number.isFinite(parseFloat(r.temp))?parseFloat(r.temp):'',kcalManual:!!r.kcalManual,
     segs:cleanSegs(r.segs),exercises:(Array.isArray(r.exercises)?r.exercises:[]).map(cleanEx)};
-  NUMF.forEach(k=>o[k]=num(r[k]));const gm=cleanGM(r.gm);if(gm&&o.type!=='weight')o.gm=gm;const g=cleanG(r.g);if(g&&o.type!=='weight')o.g=g;return o;
+  NUMF.forEach(k=>o[k]=num(r[k]));const gm=cleanGM(r.gm);if(gm&&o.type!=='weight')o.gm=gm;const g=cleanG(r.g);if(g&&o.type!=='weight')o.g=g;
+  if(o.type==='weight'){   // 웨이트는 세트·휴식·운동 사이 쉬는 시간을 모두 합친 시간으로 칼로리를 계산한다
+    o.sec=Math.max(o.sec,wTotalSec(o));
+    if(!o.kcalManual&&o.weight>0){const k=estimateKcal(o);if(k>0)o.kcal=k}
+  }
+  return o;
 }
+const wTotalSec=r=>r.exercises.reduce((a,e)=>a+Math.max(e.sec,e.sets.reduce((b,t)=>b+t.sec+t.rest,0))+e.after,0);
 function cleanDB(d){
   d=d&&typeof d==='object'?d:{};const p=d.profile||{},s=d.settings||{},g=s.goals||{};
   return {v:1,...cleanLife(d),market:cleanMarket(d.market),
@@ -1403,6 +1409,7 @@ vst.addEventListener('change',async e=>{
     db.market={...before.market};
     for(const k in inc.market)if(!db.market[k]||inc.market[k].date>db.market[k].date)db.market[k]=inc.market[k];
     if(empty){db.profile=inc.profile;db.settings=inc.settings}
+    if(inc.holds.length)snapshot();
     if(!save()){db=before;return}
     applyTheme();if(!F.id&&!F.km&&!F.sec&&!F.exercises.some(x=>x.name)){F=blank(F.type);renderForm()}renderSettings();toast('백업을 불러왔습니다.');
   }catch(err){toast('올바른 핏로그 백업 파일이 아닙니다.')}
@@ -2744,7 +2751,7 @@ const pos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.g
 const wxJson=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout?.(10000)});if(!r.ok)throw 0;return r.json()};
 async function wxLoad(manual){
   if(wxBusy)return;
-  if(!manual&&(!wx||Date.now()-wx.at<18e5))return;
+  if(!manual&&wx&&Date.now()-wx.at<18e5)return;
   wxBusy=true;wxDraw();
   let ll=SEOUL,fb=false;
   try{ll=await pos()}catch(e){fb=true;if(manual)toast('위치를 가져오지 못했습니다. 설정에서 이 사이트의 위치 허용을 확인해 주세요.')}
@@ -2960,7 +2967,7 @@ function gLoad(){
   if(window.google?.accounts?.oauth2)return Promise.resolve();
   return gLoadP||(gLoadP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gLoadP=null;rej(new Error('구글 로그인 스크립트를 불러오지 못했어요. 인터넷을 확인하세요.'))};document.head.appendChild(s)}));
 }
-let gTokC=null;
+let gTokC=null,gQuiet=false;
 function gTokReq(cid,prompt){
   return new Promise((res,rej)=>{
     const c=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/calendar.readonly',
@@ -2973,7 +2980,8 @@ async function gToken(cid,interactive){
   if(gTokC&&gTokC.cid===cid&&gTokC.exp>Date.now())return gTokC.t;
   if(!interactive)throw new Error('자동 동기화는 로그인 창 없이 할 수 없어요.');
   let r;
-  try{r=await gTokReq(cid,'none')}
+  if(gQuiet)r=await gTokReq(cid,'');   // 터치 직후에는 한 번에 요청해야 아이폰이 창을 막지 않는다
+  else try{r=await gTokReq(cid,'none')}
   catch(e){if(!interactive)throw e;r=await gTokReq(cid,'')}
   gTokC={cid,...r};return r.t;
 }
@@ -2986,7 +2994,8 @@ async function gSync(silent){
     if(!/\.apps\.googleusercontent\.com$/.test(cid))return toast('클라이언트 ID 형식이 아니에요. apps.googleusercontent.com 으로 끝나야 해요.');
     db.settings.gClient=cid;save();
   }
-  if(!silent)toast('구글에 연결 중…');
+  const loud=!silent&&!gQuiet;
+  if(loud)toast('구글에 연결 중…');
   try{
     await gLoad();
     const tok=await gToken(cid,!silent);
@@ -3007,9 +3016,9 @@ async function gSync(silent){
         pt=j.nextPageToken||'';
       }while(pt&&out.length<1500);
     }
-    evMerge(out,'google',n=>silent?'':`구글 일정 ${n}건을 가져왔어요.`);
+    evMerge(out,'google',n=>loud?`구글 일정 ${n}건을 가져왔어요.`:'');
     try{localStorage.setItem(G_LAST,String(Date.now()))}catch(_){}
-  }catch(e){if(!silent)toast(e.message||'구글 연결에 실패했어요.')}
+  }catch(e){if(loud)toast(e.message||'구글 연결에 실패했어요.')}
 }
 function evClick(b){
   const d=b.dataset;
@@ -3036,8 +3045,22 @@ async function gAuto(){
   if(!t||Date.now()-t<30*60e3)return;
   gBusy=true;try{await gSync(true)}finally{gBusy=false}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)gAuto()});
-setTimeout(gAuto,1500);setInterval(()=>{if(!document.hidden)gAuto()},30*60e3);
+/* 앱을 연 뒤 첫 터치에서 구글 일정·날씨를 갱신한다. 터치로 시작한 로그인·위치 요청은 아이폰이 막지 않는다. */
+let tapArmed=false;
+const gStale=()=>{if(!db.settings.gClient)return false;let t=0;try{t=+localStorage.getItem(G_LAST)}catch(_){}return !t||Date.now()-t>=30*60e3};
+const wxStale=()=>!wx||Date.now()-wx.at>=18e5;
+function armTap(){
+  if(tapArmed||!(gStale()||wxStale()))return;
+  tapArmed=true;if(db.settings.gClient)gLoad().catch(()=>{});
+  document.addEventListener('click',async e=>{
+    if(e.target.closest('[data-evg],[data-evgsync],[data-evclear],[data-wx],dialog')){tapArmed=false;return}
+    tapArmed=false;
+    if(wxStale())wxLoad(false);
+    if(gStale()&&!gBusy){gBusy=true;gQuiet=true;try{await gSync(false)}finally{gQuiet=false;gBusy=false}}
+  },{once:true,capture:true});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){gAuto();armTap()}});
+setTimeout(()=>{gAuto();armTap()},1500);setInterval(()=>{if(!document.hidden){gAuto();armTap()}},30*60e3);
 document.addEventListener('change',e=>{if(e.target.id==='evWkSel'){evWk=e.target.value;renderHome()}});
 document.addEventListener('change',e=>{if(e.target.id==='evY'||e.target.id==='evM'){evMon=new Date(+$('#evY').value,+$('#evM').value,1);evSel=null;evWk=null;renderHome()}});
 document.addEventListener('change',async e=>{
@@ -3071,7 +3094,6 @@ function renderHome(){
   ${todoHTML()}
   ${chalHTML()}
   ${bakHTML()}`;
-  wxLoad();
 }
 function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focus();commit(()=>{db.todos=db.todos||[];db.todos.push({id:uid(),text:v.slice(0,100),done:false})});$('#tdIn')?.focus({preventScroll:true})}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
