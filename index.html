@@ -8,9 +8,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="핏로그">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#f2eee7">
 <title>핏로그 · 운동 기록</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -284,6 +281,8 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .evg button.dc{background:none!important}.dc b.dn{flex-wrap:wrap;row-gap:0}.dots3{display:inline-flex;gap:1px;align-items:center;margin-left:1px}.dots3 u{display:block;width:4px;height:4px;border-radius:50%;text-decoration:none}.evleg{display:flex;justify-content:center;gap:12px;margin:8px 0 0;font-size:10px;color:var(--muted)}.evleg span{display:inline-flex;align-items:center;gap:4px}.evleg u{display:block;width:6px;height:6px;border-radius:50%;text-decoration:none}
 .evg{gap:0!important;row-gap:0}.evg button.dc{border-radius:0!important;border-bottom:1px solid var(--line,rgba(0,0,0,.09))!important;padding-left:4px!important;padding-right:4px!important}.evg button.dc.sel{border-radius:8px!important;outline:2px solid var(--accent);outline-offset:-2px}.dots3 u{width:3px;height:3px}.dots3{gap:1px}.dc.today b.dn .num{padding:0 3px}.dc b.dn{flex-wrap:nowrap!important}.dc .dtop{flex-wrap:nowrap}
 .evg .bl{border-bottom:1px solid var(--line,rgba(0,0,0,.09))}.evg button.dc.sel{outline-offset:-1px!important}
+.dots3{flex-direction:column!important;gap:1px!important;margin-left:2px!important;align-self:center}.dots3 u{width:4px!important;height:4px!important}
+.dots3{gap:2px!important}.dots3 u{width:9px!important;height:2px!important;border-radius:1px!important}
 </style>
 </head>
 <body>
@@ -3148,10 +3147,6 @@ if(saved&&count(cleanSegs(saved.track))){
 $('#boot').remove();
 if(!store.set('fitlog.test',1))toast('이 환경에서는 저장이 차단되어 있습니다. 창을 닫으면 기록이 사라집니다.');
 else if(corrupted)toast('저장 데이터가 손상되어 별도로 보관하고 새로 시작합니다.');
-</script>
-<script>
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});
 </script>
 </body>
 </html>
