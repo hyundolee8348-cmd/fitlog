@@ -2846,6 +2846,7 @@ function gTokReq(cid,prompt){
 }
 async function gToken(cid,interactive){
   if(gTokC&&gTokC.cid===cid&&gTokC.exp>Date.now())return gTokC.t;
+  if(!interactive)throw new Error('자동 동기화는 로그인 창 없이 할 수 없어요.');
   let r;
   try{r=await gTokReq(cid,'none')}
   catch(e){if(!interactive)throw e;r=await gTokReq(cid,'')}
