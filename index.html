@@ -281,6 +281,9 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .dc .dtop{display:flex;align-items:flex-start;justify-content:space-between;gap:2px;width:100%}.dc b.dn{justify-content:flex-start!important;text-align:left}.dc b.dn .num{padding:0 4px;border-radius:99px;min-width:16px;text-align:center}.dc.today b.dn,.dc.today b{background:none!important}.dc.today .num{background:#ffd84d;color:#2b2200}.dc small.lu{text-align:right;padding-top:1px}
 .dc b.dn .num{padding:0 1px;min-width:0}.dc.today b.dn .num{padding:0 4px}.dc b.dn{gap:1px!important}.dc b.dn .evi{width:11px!important;height:11px!important}.dc .dtop{gap:1px}.dc{padding-left:3px!important;padding-right:3px!important}
 .dc .ics{order:99;margin-top:auto;align-self:flex-end;justify-content:flex-end;min-height:0}
+.evg button.dc{background:none!important}.dc b.dn{flex-wrap:wrap;row-gap:0}.dots3{display:inline-flex;gap:1px;align-items:center;margin-left:1px}.dots3 u{display:block;width:4px;height:4px;border-radius:50%;text-decoration:none}.evleg{display:flex;justify-content:center;gap:12px;margin:8px 0 0;font-size:10px;color:var(--muted)}.evleg span{display:inline-flex;align-items:center;gap:4px}.evleg u{display:block;width:6px;height:6px;border-radius:50%;text-decoration:none}
+.evg{gap:0!important;row-gap:0}.evg button.dc{border-radius:0!important;border-bottom:1px solid var(--line,rgba(0,0,0,.09))!important;padding-left:4px!important;padding-right:4px!important}.evg button.dc.sel{border-radius:8px!important;outline:2px solid var(--accent);outline-offset:-2px}.dots3 u{width:3px;height:3px}.dots3{gap:1px}.dc.today b.dn .num{padding:0 3px}.dc b.dn{flex-wrap:nowrap!important}.dc .dtop{flex-wrap:nowrap}
+.evg .bl{border-bottom:1px solid var(--line,rgba(0,0,0,.09))}.evg button.dc.sel{outline-offset:-1px!important}
 </style>
 </head>
 <body>
@@ -2734,12 +2737,14 @@ const evSort=(a,b)=>(a.time||'').localeCompare(b.time||'');
 const gLastTxt=()=>{try{const t=+localStorage.getItem(G_LAST);if(!t)return '';const d=new Date(t);return `구글 동기화 ${+d.getMonth()+1}/${d.getDate()} ${evTimeOf(d)}`}catch(_){return ''}};
 function evHTML(){
   const sel=evSel||today(),y=evMon.getFullYear(),m=evMon.getMonth(),first=evMon.getDay(),last=new Date(y,m+1,0).getDate();
+  const fitS=new Set(db.records.map(r=>r.date.slice(0,10))),engS=new Set([...db.studies.map(x=>x.date),...(db.edays||[])]),certS=new Set([...db.clogs.map(x=>x.date),...(db.qdays||[])]);
   const by={};for(const e of db.events){if(e.src==='google'&&/휴일|holiday/i.test(e.memo||''))continue;(by[e.date]=by[e.date]||[]).push(e)}
-  let cells=['일','월','화','수','목','금','토'].map((d,i)=>`<div class="h${i===0?' dsun':i===6?' dsat':''}">${d}</div>`).join('')+'<div></div>'.repeat(first);
+  let cells=['일','월','화','수','목','금','토'].map((d,i)=>`<div class="h${i===0?' dsun':i===6?' dsat':''}">${d}</div>`).join('')+'<div class="bl"></div>'.repeat(first);
   for(let d=1;d<=last;d++){
     const key=`${y}-${pad(m+1)}-${pad(d)}`,es=(by[key]||[]).sort(evSort),stay=es.some(isStay),txt=es.filter(e=>!isStay(e)),hol=holName(key);
-    cells+=`<button type="button" class="dc${key===today()?' today':''}${key===sel?' sel':''}" data-evsel="${key}" aria-label="${m+1}월 ${d}일${hol?' '+hol:''} 일정 ${es.length}개"><div class="dtop"><b class="dn ${dayCls(key)}"><span class="num">${d}</span>${hol?holIcon(hol):''}</b>${evLunar?(()=>{const l=lunarOf(key);return l?`<small class="lu${l.d===1?' m':''}">${l.d===1?l.m+'.1':l.d}</small>`:''})():''}</div>${stay?`<span class="ics">${BED_I('#7a5cc9')}</span>`:''}${txt.slice(0,2).map(e=>`<i style="--c:${evCol(e)}">${esc(e.title)}</i>`).join('')}${txt.length>2?`<u>+${txt.length-2}</u>`:''}</button>`;
+    cells+=`<button type="button" class="dc${key===today()?' today':''}${key===sel?' sel':''}" data-evsel="${key}" aria-label="${m+1}월 ${d}일${hol?' '+hol:''} 일정 ${es.length}개"><div class="dtop"><b class="dn ${dayCls(key)}"><span class="num">${d}</span>${hol?holIcon(hol):''}${fitS.has(key)||engS.has(key)||certS.has(key)?`<span class="dots3">${fitS.has(key)?'<u style="background:#2e9e52"></u>':''}${engS.has(key)?'<u style="background:#1f7ae0"></u>':''}${certS.has(key)?'<u style="background:#8b55d6"></u>':''}</span>`:''}</b>${evLunar?(()=>{const l=lunarOf(key);return l?`<small class="lu${l.d===1?' m':''}">${l.d===1?l.m+'.1':l.d}</small>`:''})():''}</div>${stay?`<span class="ics">${BED_I('#7a5cc9')}</span>`:''}${txt.slice(0,2).map(e=>`<i style="--c:${evCol(e)}">${esc(e.title)}</i>`).join('')}${txt.length>2?`<u>+${txt.length-2}</u>`:''}</button>`;
   }
+  cells+='<div class="bl"></div>'.repeat((7-(first+last)%7)%7);
   const list=(by[sel]||[]).sort(evSort);
   const hn=holName(sel),holRow=hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[sel]?' style="color:#d0342c"':''}>${hn}</span></div>`:'';
   const rows=holRow+list.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span>${e.src!=='me'?`<span class="evs">${e.src==='google'?'구글':'가져옴'}</span>`:''}</button>`).join('');
@@ -2747,6 +2752,7 @@ function evHTML(){
   return `<div class="card evc"><div class="row between"><h2>${ic('cal')}일정</h2><span class="row"><button type="button" data-add="event" data-date="${sel}">추가</button><button type="button" data-evimp>가져오기</button><button type="button" data-evg>구글</button></span></div>
   <div class="evnav"><button type="button" data-evm="-1" aria-label="이전 달">‹</button><select id="evY" aria-label="연도">${Array.from({length:Math.max(16,y-new Date().getFullYear()+8)},(_,i)=>new Date().getFullYear()-5+i).concat(y).filter((v,i,a)=>a.indexOf(v)===i).sort().map(v=>`<option value="${v}"${v===y?' selected':''}>${v}년</option>`).join('')}</select><select id="evM" aria-label="월">${Array.from({length:12},(_,i)=>`<option value="${i}"${i===m?' selected':''}>${i+1}월</option>`).join('')}</select><button type="button" data-evm="1" aria-label="다음 달">›</button><button type="button" class="evtd" data-evtoday>오늘</button><button type="button" class="evlu" data-evlunar aria-pressed="${evLunar}">음력</button></div>
   <div class="evg">${cells}</div>
+  <p class="evleg">${[['#2e9e52','운동',fitS],['#1f7ae0','영어',engS],['#8b55d6','공부',certS]].map(([c,n,set])=>{const k=streakOf(set);return `<span><u style="background:${c}"></u>${n}${k?` ${k}일 연속`:''}</span>`}).join('')}</p>
   <div class="evd ${dayCls(sel)}">${+sel.slice(5,7)}/${+sel.slice(8)} (${DOWK[new Date(sel+'T00:00').getDay()]})${sel===today()?' · 오늘':''}${(()=>{const l=lunarOf(sel);return l?` <small class="lu">· 음력 ${l.m}월 ${l.d}일</small>`:''})()}</div>
   ${rows||`<p class="muted" style="margin:6px 0 0;font-size:13px">이 날은 일정이 없어요.</p>`}
   <div class="row between" style="margin-top:10px">${ext?`<button type="button" class="evmore" style="width:auto;margin:0" data-evclear>가져온 일정 지우기</button>`:'<span></span>'}<small class="muted">${gl}</small></div>
@@ -2904,7 +2910,6 @@ function renderHome(){
   <button data-open="english" aria-label="영어, 오늘 ${e.p}%"><span class="ring" style="--p:${e.p};--c:#1f7ae0"><b>${e.p}%</b></span>영어<small>신규 ${e.nDone}/${e.nAll} · 복습 ${e.rDone}/${e.rTot}</small></button>
   <button data-open="cert" aria-label="공부, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>공부<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button></div></div>
   ${evHTML()}
-  <div class="card sum" aria-label="운동·영어·공부 달력">${calHTML()}</div>
   ${bakHTML()}`;
   wxLoad();
 }
