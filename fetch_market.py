@@ -105,10 +105,17 @@ def sp500(since=SINCE):
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
 def m2(since=date.today() - timedelta(days=150)):
-    """미국 M2 통화량(FRED M2SL, 월간, 10억 달러)."""
+    """미국 M2 통화량(FRED M2SL, 월간, 10억 달러). 키 없이 공개 CSV로 받고, 실패하면 키가 있을 때 API를 쓴다."""
+    try:
+        rows = list(csv.reader(io.StringIO(get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL'))))[1:]
+        out = [(r[0], float(r[1])) for r in rows if len(r) > 1 and r[1] not in ('', '.') and r[0] >= str(since)]
+        if out:
+            return out
+    except Exception as e:
+        print('M2 공개 CSV 실패:', e)
     key = os.environ.get('FRED_KEY', '').strip()
     if not key:
-        raise RuntimeError('FRED_KEY 없음')
+        raise RuntimeError('M2: 공개 CSV 실패, FRED_KEY 없음')
     j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=M2SL'
         f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
