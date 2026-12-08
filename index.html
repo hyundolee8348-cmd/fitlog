@@ -283,6 +283,7 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .evg .bl{border-bottom:1px solid var(--line,rgba(0,0,0,.09))}.evg button.dc.sel{outline-offset:-1px!important}
 .dots3{flex-direction:column!important;gap:1px!important;margin-left:2px!important;align-self:center}.dots3 u{width:4px!important;height:4px!important}
 .dots3{gap:2px!important}.dots3 u{width:9px!important;height:2px!important;border-radius:1px!important}
+.evw{margin-top:14px;padding-top:10px;border-top:1px solid var(--line,rgba(0,0,0,.09))}.evw h3{margin:0;font-size:14px}.evw .evnav{margin:8px 0 4px}.wkd{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.07))}.wkh{width:34px;flex:none;background:none!important;border:0!important;display:flex;flex-direction:column;align-items:center;padding:2px 0!important;font-size:11px;line-height:1.2;box-shadow:none!important}.wkh b{font-size:15px}.wkd.today .wkh b{background:#ffd84d;color:#2b2200;border-radius:50%;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}.wkl{flex:1;min-width:0}.wke{font-size:12px;color:var(--muted);opacity:.7;line-height:26px}
 </style>
 </head>
 <body>
@@ -2698,7 +2699,7 @@ function wxHTML(){
 }
 function wxDraw(){const el=$('#wx');if(el&&current==='home')el.outerHTML=wxHTML()}
 /* ---------- 일정 (직접 등록 · .ics · 구글 캘린더) ---------- */
-let evMon=(()=>{const d=new Date();d.setDate(1);d.setHours(0,0,0,0);return d})(),evSel=null;
+let evMon=(()=>{const d=new Date();d.setDate(1);d.setHours(0,0,0,0);return d})(),evSel=null,evWk=null;
 let evLunar=(()=>{try{return localStorage.getItem('fitlog.lunar')==='1'}catch(_){return false}})();
 const LUF=(()=>{try{return new Intl.DateTimeFormat('ko-KR-u-ca-chinese',{month:'numeric',day:'numeric'})}catch(_){return null}})(),LUC={};
 function lunarOf(k){
@@ -2734,6 +2735,21 @@ const isStay=e=>/호텔|숙박|숙소|리조트|펜션|모텔|게스트하우스
 const evCol=e=>e.src==='google'?'#1f7ae0':e.src==='ics'?'#2e9e52':'#c0793a';
 const evSort=(a,b)=>(a.time||'').localeCompare(b.time||'');
 const gLastTxt=()=>{try{const t=+localStorage.getItem(G_LAST);if(!t)return '';const d=new Date(t);return `구글 동기화 ${+d.getMonth()+1}/${d.getDate()} ${evTimeOf(d)}`}catch(_){return ''}};
+function evWeekHTML(by,sel){
+  const base=evWk||sel,b=new Date(base+'T00:00');b.setDate(b.getDate()-b.getDay());
+  const sun=ymd(b),t0=new Date();t0.setHours(0,0,0,0);const cur=new Date(t0);cur.setDate(cur.getDate()-cur.getDay());
+  const fmt=d=>`${d.getMonth()+1}/${d.getDate()}`;
+  const opts=[];for(let i=-12;i<=30;i++){const a=new Date(cur);a.setDate(a.getDate()+i*7);const e=new Date(a);e.setDate(e.getDate()+6);const k=ymd(a);opts.push(`<option value="${k}"${k===sun?' selected':''}>${a.getFullYear()!==t0.getFullYear()?a.getFullYear()+'년 ':''}${fmt(a)} ~ ${fmt(e)}${i===0?' (이번 주)':''}</option>`)}
+  if(!opts.some(o=>o.includes(`value="${sun}"`))){const e=new Date(b);e.setDate(e.getDate()+6);opts.push(`<option value="${sun}" selected>${b.getFullYear()}년 ${fmt(b)} ~ ${fmt(e)}</option>`)}
+  let rows='',n=0;
+  for(let i=0;i<7;i++){
+    const d=new Date(b);d.setDate(b.getDate()+i);const k=ymd(d),es=(by[k]||[]).slice().sort(evSort),hn=holName(k);n+=es.length;if(!es.length&&!hn)continue;
+    rows+=`<div class="wkd${k===today()?' today':''}"><button type="button" class="wkh ${dayCls(k)}" data-evsel="${k}"><b>${d.getDate()}</b><span>${DOWK[d.getDay()]}</span></button><div class="wkl">${hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[k]?' style="color:#d0342c"':''}>${hn}</span></div>`:''}${es.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span></button>`).join('')}</div></div>`;
+  }
+  const e6=new Date(b);e6.setDate(e6.getDate()+6);
+  return `<div class="evw"><div class="row between"><h3>주간 일정 <small class="muted">${n}건</small></h3><button type="button" data-evwkt>이번 주</button></div>
+  <div class="evnav"><button type="button" data-evwk="-1" aria-label="이전 주">‹</button><select id="evWkSel" aria-label="주 선택">${opts.join('')}</select><button type="button" data-evwk="1" aria-label="다음 주">›</button></div>${rows||'<p class="muted" style="margin:8px 0 0;font-size:13px">이 주는 일정이 없어요.</p>'}</div>`;
+}
 function evHTML(){
   const sel=evSel||today(),y=evMon.getFullYear(),m=evMon.getMonth(),first=evMon.getDay(),last=new Date(y,m+1,0).getDate();
   const fitS=new Set(db.records.map(r=>r.date.slice(0,10))),engS=new Set([...db.studies.map(x=>x.date),...(db.edays||[])]),certS=new Set([...db.clogs.map(x=>x.date),...(db.qdays||[])]);
@@ -2754,6 +2770,7 @@ function evHTML(){
   <p class="evleg">${[['#2e9e52','운동',fitS],['#1f7ae0','영어',engS],['#8b55d6','공부',certS]].map(([c,n,set])=>{const k=streakOf(set);return `<span><u style="background:${c}"></u>${n}${k?` ${k}일 연속`:''}</span>`}).join('')}</p>
   <div class="evd ${dayCls(sel)}">${+sel.slice(5,7)}/${+sel.slice(8)} (${DOWK[new Date(sel+'T00:00').getDay()]})${sel===today()?' · 오늘':''}${(()=>{const l=lunarOf(sel);return l?` <small class="lu">· 음력 ${l.m}월 ${l.d}일</small>`:''})()}</div>
   ${rows||`<p class="muted" style="margin:6px 0 0;font-size:13px">이 날은 일정이 없어요.</p>`}
+  ${evWeekHTML(by,sel)}
   <div class="row between" style="margin-top:10px">${ext?`<button type="button" class="evmore" style="width:auto;margin:0" data-evclear>가져온 일정 지우기</button>`:'<span></span>'}<small class="muted">${gl}</small></div>
   <input type="file" id="icsIn" accept=".ics,text/calendar" hidden></div>`;
 }
@@ -2873,7 +2890,9 @@ function evClick(b){
   if('evlunar' in d){evLunar=!evLunar;try{localStorage.setItem('fitlog.lunar',evLunar?'1':'0')}catch(_){}renderHome();return true}
   if('evtoday' in d){const n=new Date();evMon=new Date(n.getFullYear(),n.getMonth(),1);evSel=today();renderHome();return true}
   if('evm' in d){evMon=new Date(evMon.getFullYear(),evMon.getMonth()+ +d.evm,1);renderHome();return true}
-  if('evsel' in d){evSel=d.evsel;renderHome();return true}
+  if('evsel' in d){evSel=d.evsel;evWk=null;renderHome();return true}
+  if('evwk' in d){const b=new Date((evWk||evSel||today())+'T00:00');b.setDate(b.getDate()-b.getDay()+7*+d.evwk);evWk=ymd(b);renderHome();return true}
+  if('evwkt' in d){evWk=null;evSel=today();evMon=new Date(new Date().getFullYear(),new Date().getMonth(),1);renderHome();return true}
   if('evclear' in d){
     if(!confirm('구글·.ics로 가져온 일정을 모두 지울까요?\n직접 등록한 일정은 그대로 남습니다.'))return true;
     const old=db.events;commit(()=>{db.events=db.events.filter(x=>x.src==='me')},'가져온 일정을 지웠어요.');return true;
@@ -2889,7 +2908,8 @@ async function gAuto(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)gAuto()});
 setTimeout(gAuto,1500);setInterval(()=>{if(!document.hidden)gAuto()},30*60e3);
-document.addEventListener('change',e=>{if(e.target.id==='evY'||e.target.id==='evM'){evMon=new Date(+$('#evY').value,+$('#evM').value,1);evSel=null;renderHome()}});
+document.addEventListener('change',e=>{if(e.target.id==='evWkSel'){evWk=e.target.value;renderHome()}});
+document.addEventListener('change',e=>{if(e.target.id==='evY'||e.target.id==='evM'){evMon=new Date(+$('#evY').value,+$('#evM').value,1);evSel=null;evWk=null;renderHome()}});
 document.addEventListener('change',async e=>{
   if(e.target.id!=='icsIn'||!e.target.files[0])return;
   const f=e.target.files[0];e.target.value='';
