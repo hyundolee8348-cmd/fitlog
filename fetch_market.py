@@ -131,6 +131,16 @@ def m2(since=date.today() - timedelta(days=150)):
                 if isinstance(e, (TimeoutError, OSError)):
                     _fred_dead = True
                     break
+    key = os.environ.get('FRED_KEY', '').strip()
+    if key:  # 키가 있으면 전체 기간을 주는 공식 API를 먼저 쓴다
+        try:
+            j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=M2SL'
+                f'&file_type=json&observation_start={since}&api_key={key}', timeout=30))
+            out = [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
+            if out:
+                return out
+        except Exception as e:
+            print('M2 FRED API 실패:', repr(e)[:120])
     try:  # 연준 H.6 발표 페이지(최근 1년 안팎만 있어 마지막 보루로만 쓴다)
         t = re.sub(r'<[^>]+>', ' ', get('https://www.federalreserve.gov/releases/h6/current/default.htm', BROWSER, 60))
         mon = {m: i + 1 for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])}

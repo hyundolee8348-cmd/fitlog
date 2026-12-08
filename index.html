@@ -2425,7 +2425,8 @@ function cmpHTML(){
       const wide=hi-lo>Math.log(300);
       for(let e=-2;e<=9;e++)for(const m of (wide?[1]:[1,2,5]))t.push(m*10**e);
       t=t.filter(inR);while(t.length>6)t=t.filter((_,i)=>i%2===0);
-    }else{
+    }
+    if(!log||t.length<3){t=[];
       const raw=(mx-mn)/4||1,e=Math.pow(10,Math.floor(Math.log10(raw)));
       const st=[1,2,2.5,5,10].map(m=>m*e).find(x=>x>=raw)||raw*2;
       for(let x=Math.ceil(mn/st)*st;x<=mx+1e-9;x+=st)t.push(+x.toPrecision(12));
