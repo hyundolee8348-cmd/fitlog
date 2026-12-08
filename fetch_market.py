@@ -1,6 +1,22 @@
 """시장 지표를 받아 market.json을 만든다. 일부가 실패하면 직전 게시 값을 유지한다."""
-import csv, io, json, os, re, sys, urllib.request
+import csv, io, json, os, re, signal, sys, urllib.request
 from datetime import date, datetime, timedelta, timezone
+
+try:
+    sys.stdout.reconfigure(line_buffering=True)  # 진행 상황이 바로 로그에 보이게
+except Exception:
+    pass
+
+def limited(load, since=None, sec=120):
+    """한 항목이 sec초를 넘기면 포기한다(멈춰서 전체가 늦어지는 것을 막는다)."""
+    def stop(*a):
+        raise TimeoutError('시간 초과')
+    signal.signal(signal.SIGALRM, stop)
+    signal.alarm(sec)
+    try:
+        return load() if since is None else load(since)
+    finally:
+        signal.alarm(0)
 
 SINCE = date.today() - timedelta(days=30)
 
@@ -192,7 +208,7 @@ def history(out):
         have = dict(old.get(name, []))
         since = date.fromisoformat(max(have)) - timedelta(days=10) if have else START[name]
         try:
-            have.update(load(since))
+            print(f'{name} 과거 데이터 받는 중...'); have.update(limited(load, since, 150))
         except Exception as e:
             print(f'::warning::{name} 과거 데이터 실패 ({type(e).__name__})')
         if have:
@@ -214,7 +230,7 @@ def main(out):
     items, fresh = {}, 0
     for name, load in SOURCES.items():
         try:
-            s = sorted(load())
+            print(f'{name} 받는 중...'); s = sorted(limited(load))
             items[name] = {'date': s[-1][0], 'v': s[-1][1], 'prev': s[-2][1] if len(s) > 1 else 0}
             fresh += 1
             print(f'{name}: {items[name]}')
