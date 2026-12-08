@@ -289,6 +289,9 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .evleg .lg{margin-left:0!important}.evleg .gl{margin-left:auto}.evleg u{width:12px!important;height:3px!important;border-radius:2px!important}
 .dc .ics{align-self:flex-start!important}
 .evmp{flex:none;font-size:12px;font-weight:700;color:#1f7ae0;background:#e3effd;border-radius:999px;padding:5px 10px;cursor:pointer}
+input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:40px;text-align:left}input::-webkit-date-and-time-value{text-align:left}.grid>label{min-width:0}.grid>label input,.grid>label select{max-width:100%;box-sizing:border-box}
+.evl{flex:none;width:48px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}.evl .evt{width:auto}.evl .evmp{padding:3px 9px;font-size:11px}
+.evl{width:52px!important;align-items:center!important;justify-content:center;gap:6px!important;text-align:center}.evl .evt{width:auto!important;display:flex;justify-content:center}.evl .evmp{padding:4px 11px!important}.evr:has(.evl){gap:12px;padding-left:8px}
 </style>
 </head>
 <body>
@@ -2750,7 +2753,7 @@ function evWeekHTML(by,sel){
   let rows='',n=0;
   for(let i=0;i<7;i++){
     const d=new Date(b);d.setDate(b.getDate()+i);const k=ymd(d),es=(by[k]||[]).slice().sort(evSort),hn=holName(k);n+=es.length;if(!es.length&&!hn)continue;
-    rows+=`<div class="wkd${k===today()?' today':''}"><button type="button" class="wkh ${dayCls(k)}" data-evsel="${k}"><b>${d.getDate()}</b><span>${DOWK[d.getDay()]}</span></button><div class="wkl">${hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[k]?' style="color:#d0342c"':''}>${hn}</span></div>`:''}${es.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span>${evMapB(e)}</button>`).join('')}</div></div>`;
+    rows+=`<div class="wkd${k===today()?' today':''}"><button type="button" class="wkh ${dayCls(k)}" data-evsel="${k}"><b>${d.getDate()}</b><span>${DOWK[d.getDay()]}</span></button><div class="wkl">${hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[k]?' style="color:#d0342c"':''}>${hn}</span></div>`:''}${es.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evl"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span>${evMapB(e)}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span></button>`).join('')}</div></div>`;
   }
   const e6=new Date(b);e6.setDate(e6.getDate()+6);
   return `<div class="evw"><div class="row between"><h3>주간 일정 <small class="muted">${n}건</small></h3><button type="button" data-evwkt>이번 주</button></div>
@@ -2768,7 +2771,7 @@ function evHTML(){
   cells+='<div class="bl"></div>'.repeat((7-(first+last)%7)%7);
   const list=(by[sel]||[]).sort(evSort);
   const hn=holName(sel),holRow=hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[sel]?' style="color:#d0342c"':''}>${hn}</span></div>`:'';
-  const rows=holRow+list.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span>${e.src!=='me'?`<span class="evs">${e.src==='google'?'구글':'가져옴'}</span>`:''}${evMapB(e)}</button>`).join('');
+  const rows=holRow+list.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evl"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span>${evMapB(e)}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span></button>`).join('');
   const ext=db.events.some(e=>e.src!=='me'),gl=gLastTxt();
   return `<div class="card evc"><div class="row between"><h2>${ic('cal')}일정</h2><span class="row"><button type="button" data-add="event" data-date="${sel}">추가</button><button type="button" data-evimp>가져오기</button><span class="evgw"><button type="button" data-evg aria-expanded="${evGm}">구글 ▾</button>${evGm?`<div class="evgm"><button type="button" data-evgsync>동기화</button><button type="button" data-evclear>가져온 일정 지우기</button></div>`:''}</span></span></div>
   <div class="evnav"><button type="button" data-evm="-1" aria-label="이전 달">‹</button><select id="evY" aria-label="연도">${Array.from({length:Math.max(16,y-new Date().getFullYear()+8)},(_,i)=>new Date().getFullYear()-5+i).concat(y).filter((v,i,a)=>a.indexOf(v)===i).sort().map(v=>`<option value="${v}"${v===y?' selected':''}>${v}년</option>`).join('')}</select><select id="evM" aria-label="월">${Array.from({length:12},(_,i)=>`<option value="${i}"${i===m?' selected':''}>${i+1}월</option>`).join('')}</select><button type="button" data-evm="1" aria-label="다음 달">›</button><button type="button" class="evtd" data-evtoday>오늘</button><button type="button" class="evlu" data-evlunar aria-pressed="${evLunar}">음력</button></div>
