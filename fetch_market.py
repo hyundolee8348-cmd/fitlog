@@ -104,15 +104,24 @@ def sp500(since=SINCE):
         f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
+def m2(since=date.today() - timedelta(days=150)):
+    """미국 M2 통화량(FRED M2SL, 월간, 10억 달러)."""
+    key = os.environ.get('FRED_KEY', '').strip()
+    if not key:
+        raise RuntimeError('FRED_KEY 없음')
+    j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=M2SL'
+        f'&file_type=json&observation_start={since}&api_key={key}'))
+    return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
+
 SOURCES = {'kospi': first(kospi, lambda s: yahoo('%5EKS11', s)), 'fx': fx, 'btc': btc,
            'gold': first(lambda s: yahoo('GC=F', s), lambda s: stooq('xauusd', s)),
            'sp500': first(sp500, lambda s: yahoo('%5EGSPC', s)), 'nasdaq': first(nasdaq, lambda s: yahoo('%5EIXIC', s)),
            'us10': lambda since=SINCE: treasury('10 Yr', since),
-           'us2': lambda since=SINCE: treasury('2 Yr', since)}
+           'us2': lambda since=SINCE: treasury('2 Yr', since), 'm2': m2}
 
 # 과거 데이터 시작일 (history.json)
 START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'gold': date(2000, 9, 1), 'sp500': date(1990, 1, 2), 'nasdaq': date(1971, 2, 5),
-         'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2)}
+         'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2), 'm2': date(1990, 1, 1)}
 
 def published(name):
     return json.loads(get(os.environ['SITE_URL'].rstrip('/') + '/' + name))
