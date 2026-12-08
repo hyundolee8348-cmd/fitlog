@@ -942,7 +942,7 @@ function renderFit(){
     cells+=`<button data-day="${key}" class="${key===ymd(new Date())?'today':''}" aria-label="${key} ${types.map(t=>TYPES[t]).join(', ')||'기록 없음'}">${d}<span class="dots">${types.map(t=>`<b style="color:var(--c-${t});font-size:11px">${SHORT[t]}</b>`).join('')}</span></button>`;
   }
   $('#v-fit').innerHTML=`
-  <div class="card"><div class="ghd"><h2>${ic('target')}주간 목표</h2><span class="gstreak">${ic('cal')}운동일 <b>${days}${g.count?`/${g.count}`:''}일</b></span><span class="gstreak">${ic('bolt','#b8860b')}연속 <b>${streak()}일</b></span></div><div class="gg">${goal('러닝',+kmOf('run').toFixed(1),g.km,'km','run')}${goal('걷기',+kmOf('walk').toFixed(1),g.walkKm,'km','walk')}${goal('실내자전거',+kmOf('bike').toFixed(1),g.bikeKm,'km','bike')}${goal('칼로리',kcal,g.kcal,'kcal','flame')}</div></div>
+  <div class="card"><div class="ghd"><h2>${ic('target')}주간 목표</h2><span class="gstreak">(운동일 <b>${days}${g.count?`/${g.count}`:''}일</b> · 연속 <b>${streak()}일</b>)</span></div><div class="gg">${goal('러닝',+kmOf('run').toFixed(1),g.km,'km','run')}${goal('걷기',+kmOf('walk').toFixed(1),g.walkKm,'km','walk')}${goal('실내자전거',+kmOf('bike').toFixed(1),g.bikeKm,'km','bike')}${goal('칼로리',kcal,g.kcal,'kcal','flame')}</div></div>
   <div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button data-new="${k}">${ic(k)}${v}</button>`).join('')}</div>
   <div class="card week"><h2>${ic('cal')}이번 주 <span class="muted">${+from.slice(5,7)}/${+from.slice(8)} ~ ${+to.slice(5,7)}/${+to.slice(8)}</span></h2>${!wk.length&&db.records.length?`<p class="muted">이번 주 기록이 없어 0으로 표시됩니다. 지난 기록은 통계와 내역에서 볼 수 있습니다.</p>`:''}<div class="strip">${strip}</div>${weekRows}
     <dl><div><dt>${ic('cal')}운동일</dt><dd>${days}일</dd></div><div><dt>${ic('flame','#d9731a')}칼로리</dt><dd>${comma(kcal)}</dd></div><div><dt>${ic('bolt','#b8860b')}연속 기록</dt><dd>${streak()}일</dd></div></dl></div>
@@ -2434,7 +2434,7 @@ function cmpHTML(){
   const Yr=cmpS.y==='on'?histSeries('us10').filter(x=>x[0]>=start):[],yl=Yr.length>2?{k:'us10',n:'미국 10년 금리',c:'#d0342c',p:Yr}:null;
   left=left.filter(x=>x.p.length>2);
   const right=!same&&mp.length>2?{k:'m2',n:'M2',c:'#1a9bd7',p:mp}:null;
-  const Yall=histSeries('us10'),fv=[];let ownF=null;
+  const Yall=histSeries('us10'),fv=[];let ownF=null,ownT=null;
   if(cmpS.f==='on'&&M.length>24&&Yall.length>24){
     for(const [k,nm,raw] of [['gold','금',G],['btc','비트코인',B]]){
       const mdl=fairModel(raw,M,Yall);if(!mdl)continue;
@@ -2446,7 +2446,8 @@ function cmpHTML(){
       for(const [d,v] of src.p){const f=sm.get(d);if(f&&v/f>=1.15)seg.push([d,v]);else{if(seg.length>1)zone.push(seg);seg=[]}}
       if(seg.length>1)zone.push(seg);
       fv.push({nm,mdl,cur,fnow,c:src.c,zone,ax:src===own?'C':'A'});
-      if(src===own)ownF=ser;else left.push(ser);
+      const thr={k:k+'T',n:nm+' 기준선',c:'#8f8f8f',fair:1,thr:1,p:ser.p.map(([d,v])=>[d,v*1.15])};
+      if(src===own){ownF=ser;ownT=thr}else{left.push(ser);left.push(thr)}
     }
   }
   if(!left.length&&!right&&!own&&!yl)return '';
@@ -2475,7 +2476,7 @@ function cmpHTML(){
     return {Y,t};
   };
   const lv=left.flatMap(x=>x.p.map(r=>r[1])),A=left.length?axis(lv,cmpS.ls==='log',abs?0:100):null;
-  const Yx=yl?axis(yl.p.map(r=>r[1]),false):null,Cx=own?axis([...own.p,...(ownF?ownF.p:[])].map(r=>r[1]),cmpS.ls==='log'):null,zr=!abs&&cmpS.m==='zero',Bx=right?axis(right.p.map(r=>r[1]),cmpS.rs==='log'&&!zr,0,zr):null;
+  const Yx=yl?axis(yl.p.map(r=>r[1]),false):null,Cx=own?axis([...own.p,...(ownF?ownF.p:[]),...(ownT?ownT.p:[])].map(r=>r[1]),cmpS.ls==='log'):null,zr=!abs&&cmpS.m==='zero',Bx=right?axis(right.p.map(r=>r[1]),cmpS.rs==='log'&&!zr,0,zr):null;
   const fmtN=v=>v>=1000?Math.round(v).toLocaleString('ko-KR'):String(+v.toFixed(v<10?2:1));
   const fmtL=v=>(abs?'$':'')+fmtN(v),fmtR=v=>'$'+(+(v/1000).toFixed(1))+'T';
   const line=(x,Y,dash,w)=>`<polyline points="${thin(x.p,400).map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ')}" fill="none" stroke="${x.c}" stroke-width="${w}" stroke-linejoin="round"${dash?` stroke-dasharray="${typeof dash==='string'?dash:'5 3'}"`:''}${x.fair?' stroke-opacity=".85"':''}/>`;
@@ -2485,7 +2486,7 @@ function cmpHTML(){
   const ctl=`<div class="cmpctl">${sel('cmpR','기간',CMP_R,cmpS.r)}${sel('cmpU','왼쪽 단위',[['idx','지수(시작=100)'],['abs','실제 가격($)']],cmpS.u)}${sel('cmpLS','왼쪽 눈금',[['log','로그'],['lin','선형']],cmpS.ls)}${sel('cmpB','비트코인 표시',[['left','왼쪽 눈금과 함께'],['own','보조축 따로']],cmpS.b)}${abs?'':sel('cmpM','M2 표시',[['same','같은 지수 눈금'],['zero','오른쪽 눈금 0부터'],['fit','오른쪽 눈금 구간 맞춤']],cmpS.m)}${(abs||cmpS.m!=='same')?sel('cmpRS','오른쪽(M2) 눈금',cmpS.m==='zero'&&!abs?[['lin','선형']]:[['lin','선형'],['log','로그']],cmpS.m==='zero'&&!abs?'lin':cmpS.rs):''}${sel('cmpF','적정가격 모델',[['on','표시'],['off','숨김']],cmpS.f)}${sel('cmpY','미국 10년 금리',[['off','숨김'],['on','표시']],cmpS.y)}</div>`;
   const md=d=>d.slice(0,4)+'.'+ +d.slice(5,7)+'.'+ +d.slice(8);
   const leg=[...[...left.filter(x=>!x.fair),...(own?[own]:[])].map(x=>{const a=x.p[0][1],b=x.p.at(-1)[1],v=(b/a-1)*100;return `<span><u style="background:${x.c}"></u>${x.n}${x.late?' ('+x.late.slice(0,4)+'~)':''} ${abs?`<b>${fmtL(b)}</b>`:`<span class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1)}%</span>`}</span>`}),
-    ...(fv.length?[`<span><u style="background:repeating-linear-gradient(90deg,#888 0 3px,transparent 3px 6px)"></u>점선 = 적정가격</span>`,`<span><u style="background:#8f8f8f;height:6px"></u>회색 굵은선 = 적정가 +15%↑ (이익 실현)</span>`]:[]),
+    ...(fv.length?[`<span><u style="background:repeating-linear-gradient(90deg,#888 0 3px,transparent 3px 6px)"></u>점선 = 적정가격</span>`,`<span><u style="background:#8f8f8f;height:6px"></u>회색 굵은선 = 실제가가 적정가×1.15 이상 (가는 회색 점선 = 그 기준선)</span>`]:[]),
     ...(yl?[`<span><u style="background:${yl.c}"></u>미국 10년 <b>${yl.p.at(-1)[1].toFixed(2)}%</b></span>`]:[]),
     ...(right?[`<span><u style="background:${right.c}"></u>M2 ${abs?`<b>${fmtR(right.p.at(-1)[1])}</b>`:`<span class="${right.p.at(-1)[1]>=right.p[0][1]?'up':'down'}">${((right.p.at(-1)[1]/right.p[0][1]-1)*100>0?'+':'')}${((right.p.at(-1)[1]/right.p[0][1]-1)*100).toFixed(1)}%</span>`}</span>`]:[])].join('');
   const nL=left.length&&A?`<div class="cmpax l">${A.t.map(v=>`<span style="top:${top(A.Y,v)}">${fmtL(v)}</span>`).join('')}</div>`:'';
@@ -2496,14 +2497,14 @@ function cmpHTML(){
 
 
   const zsvg=fv.map(f=>{const Y=f.ax==='C'?Cx?.Y:A?.Y;return Y?f.zone.map(sg=>line({p:sg,c:'#8f8f8f',fair:1},Y,false,6)).join(''):''}).join('');
-  const svg=`${grid}${zsvg}${A?left.map(x=>line(x,A.Y,x.fair?'1.5 3':!!x.dash,x.fair?1.6:x.dash?2.2:1.7)).join(''):''}${right&&Bx?line(right,Bx.Y,true,2.2):''}${own&&Cx?line(own,Cx.Y,false,1.7):''}${ownF&&Cx?line(ownF,Cx.Y,'1.5 3',1.6):''}${yl&&Yx?line(yl,Yx.Y,false,1.4):''}`;
+  const svg=`${grid}${zsvg}${A?left.map(x=>line(x,A.Y,x.thr?'1 4':x.fair?'1.5 3':!!x.dash,x.thr?1:x.fair?1.6:x.dash?2.2:1.7)).join(''):''}${right&&Bx?line(right,Bx.Y,true,2.2):''}${own&&Cx?line(own,Cx.Y,false,1.7):''}${ownF&&Cx?line(ownF,Cx.Y,'1.5 3',1.6):''}${ownT&&Cx?line(ownT,Cx.Y,'1 4',1):''}${yl&&Yx?line(yl,Yx.Y,false,1.4):''}`;
   if(!M.length)notes.push('');
   return `<div class="mini cmp"><div class="row between"><span>금 · M2 · 비트코인 비교</span><small class="muted">${md(start)}~${abs?'':' (시작=100)'}</small></div>
     <div class="cmpwrap" style="--nr:${ro}"><div class="mc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg></div>${nL}${nR}${nC}${nY}</div>
     <div class="cmpt muted"><span>왼쪽: ${abs?'금·비트코인 가격':'금·비트코인 지수'} (${cmpS.ls==='log'?'로그':'선형'})</span><span>${[right?'오른쪽: M2 ('+(cmpS.rs==='log'?'로그':'선형')+')':'',own?'보조: 비트코인':'',yl?'보조: 미국 10년 금리':''].filter(Boolean).join(' · ')}</span></div>
     <div class="mal cmpl muted">${leg}</div>
     <p class="muted cmpn">${abs?'왼쪽 눈금은 달러 가격이에요.':'시작일을 100으로 맞춰 얼마나 올랐는지 비교해요.'} M2는 미국 통화량(월간, 점선)이고 ${same?'같은 지수 눈금에 그려요.':'오른쪽 눈금에 따로 맞춰 그려요.'}${!abs&&left.some(x=>x.late)?` ${notes.filter(Boolean).join(', ')}부터 데이터가 있어, 그 시점의 금 지수에서 이어 그렸어요.`:''}${start<'2000-09'?' 2000년 이전 금은 월간 값이에요.':''}${M.length?'':' M2 데이터는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.'}</p>
-    ${fv.length?`<div class="fvbox"><b>적정가격 (M2·금리 단순 모델)</b>${fv.map(f=>{const g=(f.cur/f.fnow-1)*100,P=v=>'$'+(v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(0));return `<div class="fvr"><span style="color:${f.c}">${f.nm}</span><span>현재 ${P(f.cur)}</span><span>적정 <b>${P(f.fnow)}</b></span><span class="${g>0?'up':'down'}">${g>0?'+':''}${g.toFixed(0)}% ${g>0?'비쌈':'쌈'}</span></div><div class="fvv ${g>=15?'sell':'buy'}">${g>=15?'이익 실현 구간 (적정가보다 15% 이상 비쌈)':'구매 추천 구간 (적정가 +15% 미만)'}</div><small class="muted">M2 1% 증가 → ${f.nm} ${f.mdl.b.toFixed(2)}%, 금리 1%p 상승 → ${((Math.exp(f.mdl.c)-1)*100).toFixed(0)}% · 맞춤도(R²) ${f.mdl.r2.toFixed(2)} · ${f.mdl.n}개월</small>`}).join('')}<p class="muted">월간 자료에 ln(가격)=a+b·ln(M2)+c·금리를 최소제곱으로 맞춘 단순 식이에요. 과거 관계가 이어진다고 가정한 참고용이며, 맞춤도가 낮으면 믿기 어려워요. 투자 권유가 아니에요.</p></div>`:''}
+    ${fv.length?`<div class="fvbox"><b>적정가격 (M2·금리 단순 모델)</b>${fv.map(f=>{const g=(f.cur/f.fnow-1)*100,P=v=>'$'+(v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(0));return `<div class="fvr"><span style="color:${f.c}">${f.nm}</span><span>현재 ${P(f.cur)}</span><span>적정 <b>${P(f.fnow)}</b></span><span class="${g>0?'up':'down'}">${g>0?'+':''}${g.toFixed(0)}% ${g>0?'비쌈':'쌈'}</span></div><div class="fvv ${g>=15?'sell':'buy'}">${g>=15?'이익 실현 구간 (적정가×1.15 이상)':'구매 추천 구간 (적정가×1.15 미만)'}</div><small class="muted">M2 1% 증가 → ${f.nm} ${f.mdl.b.toFixed(2)}%, 금리 1%p 상승 → ${((Math.exp(f.mdl.c)-1)*100).toFixed(0)}% · 맞춤도(R²) ${f.mdl.r2.toFixed(2)} · ${f.mdl.n}개월</small>`}).join('')}<p class="muted">월간 자료에 ln(가격)=a+b·ln(M2)+c·금리를 최소제곱으로 맞춘 단순 식이에요. 과거 관계가 이어진다고 가정한 참고용이며, 맞춤도가 낮으면 믿기 어려워요. 투자 권유가 아니에요.</p></div>`:''}
     ${ctl}</div>`;
 }
 function minisHTML(){
