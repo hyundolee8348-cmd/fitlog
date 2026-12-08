@@ -2810,6 +2810,22 @@ function gLoad(){
   if(window.google?.accounts?.oauth2)return Promise.resolve();
   return gLoadP||(gLoadP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gLoadP=null;rej(new Error('구글 로그인 스크립트를 불러오지 못했어요. 인터넷을 확인하세요.'))};document.head.appendChild(s)}));
 }
+let gTokC=null;
+function gTokReq(cid,prompt){
+  return new Promise((res,rej)=>{
+    const c=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/calendar.readonly',
+      callback:r=>r.access_token?res({t:r.access_token,exp:Date.now()+((+r.expires_in||3600)-120)*1000}):rej(new Error(r.error_description||r.error||'로그인에 실패했어요.')),
+      error_callback:e=>rej(new Error(e?.type==='popup_closed'?'로그인 창이 닫혔어요.':'로그인에 실패했어요.'))});
+    c.requestAccessToken({prompt});
+  });
+}
+async function gToken(cid,interactive){
+  if(gTokC&&gTokC.cid===cid&&gTokC.exp>Date.now())return gTokC.t;
+  let r;
+  try{r=await gTokReq(cid,'none')}
+  catch(e){if(!interactive)throw e;r=await gTokReq(cid,'')}
+  gTokC={cid,...r};return r.t;
+}
 async function gSync(silent){
   let cid=db.settings.gClient||'';
   if(!cid){
@@ -2822,12 +2838,7 @@ async function gSync(silent){
   if(!silent)toast('구글에 연결 중…');
   try{
     await gLoad();
-    const tok=await new Promise((res,rej)=>{
-      const c=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/calendar.readonly',
-        callback:r=>r.access_token?res(r.access_token):rej(new Error(r.error_description||r.error||'로그인에 실패했어요.')),
-        error_callback:e=>rej(new Error(e?.type==='popup_closed'?'로그인 창이 닫혔어요.':'로그인에 실패했어요.'))});
-      c.requestAccessToken({prompt:''});
-    });
+    const tok=await gToken(cid,!silent);
     const api=async u=>{const r=await fetch('https://www.googleapis.com/calendar/v3/'+u,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status===403?'구글 캘린더 API가 꺼져 있거나 권한이 없어요.':'구글 응답 오류 '+r.status);return r.json()};
     const cals=((await api('users/me/calendarList?minAccessRole=reader')).items||[]).filter(c=>(c.selected!==false||c.primary)&&!/#holiday@|#contacts@/.test(c.id)&&!/휴일|holiday/i.test(c.summaryOverride||c.summary||''));
     const a=new Date();a.setDate(a.getDate()-7);const b=new Date();b.setDate(b.getDate()+120);
