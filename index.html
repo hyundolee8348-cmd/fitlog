@@ -297,6 +297,16 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 .chtb{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:12px;font-variant-numeric:tabular-nums}.chtb th{font-weight:600;color:var(--muted);text-align:right;padding:4px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.1))}.chtb td{text-align:right;padding:4px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}.chtb th:first-child,.chtb td:first-child{text-align:left}.chtb tr.on td{background:rgba(46,158,82,.14);font-weight:700}
 .top2 .rings{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;padding-left:2px!important;padding-right:2px!important}.top2 .ring{width:38px!important;height:38px!important;font-size:10px!important}.top2 .ring::before{inset:4px!important}.top2 .ring b{font-size:9.5px;letter-spacing:-.3px}.top2 .rings>button{font-size:11px}.top2 .ring.ficons{padding:4px!important}.top2 .ficons .xi{width:11px!important;height:11px!important}.top2 .ficons .xi svg{width:8px!important;height:8px!important}
 .chi{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:baseline;margin:10px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line,rgba(0,0,0,.07))}.chn{font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px}.chn u{display:inline-block;width:10px;height:3px;border-radius:2px;text-decoration:none}.chd{grid-column:1;font-size:12px;color:var(--muted)}.chd b{color:var(--text)}.cha{grid-row:1/4;grid-column:2;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px;align-self:center}.chbar.sm{grid-column:1/-1;height:5px;margin-top:3px}
+.chsub{margin:-2px 0 6px;font-size:12px;color:var(--muted)}.chsub span{display:block;margin-top:1px}.chwd{margin:12px 0 0;font-size:12px}.chwd>div{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}.chwd>div span:first-child{color:var(--muted);width:44px}.chwd>div span:nth-child(2){flex:1;font-variant-numeric:tabular-nums;font-weight:600}.chwd button{min-height:28px;padding:0 10px;font-size:12px}
+.top2 .ring.sq{border-radius:11px!important;background:linear-gradient(to top,rgba(224,163,26,.45) calc(var(--p)*1%),#fbf0d2 0)!important;box-shadow:inset 0 0 0 2px #e0a31a}.ring.sq::before{display:none!important}.ring .flm{position:absolute;top:-6px;right:-7px;z-index:3;width:19px;height:19px;pointer-events:none;display:block}.ring .flm svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 1px rgba(255,255,255,.9))}.ring .flm i{position:absolute;left:0;right:0;bottom:1px;text-align:center;font:700 8px/1 system-ui;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000;font-style:normal}.ring .flm.hot svg{filter:drop-shadow(0 0 3px rgba(255,90,20,.7))}
+.ring.sq{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px}.top2 .ring.sq b{font-size:9px;line-height:1}.ring.sq em{font:600 7px/1 system-ui;font-style:normal;color:#7a5a10;letter-spacing:-.2px}.rings .flm{position:static!important;display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-left:1px}.rings .flm svg{filter:none!important}.rings .flm.blue svg{filter:drop-shadow(0 0 2px rgba(47,125,246,.75))!important}
+.rings .flm{white-space:nowrap}.rings .flm i{font:700 8px/1 system-ui;font-style:normal;color:var(--muted);margin-left:1px;vertical-align:1px}.rings .flm.blue{position:relative!important}.rings .flm.blue svg{animation:bluePulse 1.4s ease-in-out infinite alternate}.rings .flm.blue::before,.rings .flm.blue::after{content:'';position:absolute;background:#bfe3ff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);pointer-events:none;opacity:0;animation:spark 1.6s ease-in-out infinite}.rings .flm.blue::before{width:6px;height:6px;left:-4px;top:-3px}.rings .flm.blue::after{width:5px;height:5px;left:9px;top:-4px;animation-delay:.8s}.rings .flm.blue i{color:#2f7df6;text-shadow:0 0 4px rgba(120,190,255,.9)}
+@keyframes bluePulse{from{filter:drop-shadow(0 0 1px rgba(47,125,246,.5)) brightness(1)}to{filter:drop-shadow(0 0 4px rgba(90,170,255,1)) brightness(1.25)}}
+@keyframes spark{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(45deg)}}
+@media(prefers-reduced-motion:reduce){.rings .flm.blue svg,.rings .flm.blue::before,.rings .flm.blue::after{animation:none!important}.rings .flm.blue::before,.rings .flm.blue::after{opacity:.9}}
+.rings .flm{width:auto!important;height:auto!important}.rings .flm svg{width:13px!important;height:13px!important;display:inline-block!important;vertical-align:-2px}
+.rings .flm{position:relative!important;display:inline-block!important;width:13px!important;height:13px!important;vertical-align:-2px}.rings .flm svg{vertical-align:top!important}.rings .flm i{position:absolute;left:50%;top:calc(100% - 1px);transform:translateX(-50%);margin:0!important;font:700 8px/1 system-ui;vertical-align:baseline!important}
+.rings .flm{width:17px!important;height:17px!important;vertical-align:-2px}.rings .flm svg{width:17px!important;height:17px!important}.rings .flm i,.rings .flm.blue i{left:0!important;right:0!important;top:auto!important;bottom:1px!important;transform:none!important;text-align:center;font:700 8px/1 system-ui!important;color:#fff!important;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000!important}
 </style>
 </head>
 <body>
@@ -534,7 +544,7 @@ function cleanLife(d){
   out.qdays=[...new Set((Array.isArray(d.qdays)?d.qdays:[]).filter(isDate))].sort().slice(-800);
   out.edays=[...new Set((Array.isArray(d.edays)?d.edays:[]).filter(isDate))].sort().slice(-800);
   out.todos=(Array.isArray(d.todos)?d.todos:[]).filter(t=>t&&typeof t==='object'&&typeof t.text==='string'&&t.text.trim()).slice(-300).map(t=>({id:okId(t.id)?t.id:uid(),text:str(t.text,100),done:!!t.done}));
-  out.challenge={start:isDate(d.challenge?.start)?d.challenge.start:''};
+  out.challenge={start:isDate(d.challenge?.start)?d.challenge.start:'',out:(Array.isArray(d.challenge?.out)?d.challenge.out:[]).filter(w=>w&&isDate(w.date)&&Number.isFinite(+w.amt)&&+w.amt>0).slice(-300).map(w=>({id:okId(w.id)?w.id:uid(),date:w.date,amt:Math.round(+w.amt)}))};
   out.snaps=(Array.isArray(d.snaps)?d.snaps:[]).filter(s=>isDate(s?.date)).map(s=>({date:s.date,value:num(s.value),cost:num(s.cost)}));
   return out;
 }
@@ -2774,7 +2784,8 @@ function chalCalc(){
   const sets={fit:new Set(db.records.map(r=>r.date.slice(0,10))),eng:new Set([...db.studies.map(x=>x.date),...(db.edays||[])]),cert:new Set([...db.clogs.map(x=>x.date),...(db.qdays||[])])};
   const items=CH_KEYS.map(([k,name,col])=>({k,name,col,...chItem(sets[k],st)}));
   const sd=items.reduce((a,b)=>a+b.done,0);
-  return {st,items,earned:items.reduce((a,b)=>a+b.earned,0),tcount:items.filter(i=>i.today).length,pct:sd?Math.round(((sd-1)%90+1)/90*100):0};
+  const earnedAll=items.reduce((a,b)=>a+b.earned,0),outs=db.challenge.out||[],drawn=outs.reduce((a,b)=>a+b.amt,0);
+  return {st,items,earned:earnedAll,drawn,outs,bal:Math.max(0,earnedAll-drawn),tcount:items.filter(i=>i.today).length,pct:sd?Math.round(((sd-1)%90+1)/90*100):0};
 }
 let tdHide=false;try{tdHide=localStorage.getItem('fitlog.tdhide')==='1'}catch(_){}
 function todoHTML(){
@@ -2788,11 +2799,13 @@ function chalHTML(){
   const c=chalCalc();
   const rows=c.items.map(it=>`<div class="chi"><span class="chn"><u style="background:${it.col}"></u>${it.name}</span><span class="chd"><b>${it.done}</b>일 완수 · ${it.ws}주 연속 · 쉬는 날 ${it.miss}/2</span><span class="chd">${it.alive?`이번 주 완료 시 <b>+${chWon(it.next)}</b>`:'이번 주는 쉬는 날을 넘겼어요 · 다음 주부터 다시'}</span><span class="cha">${chWon(it.earned)}</span></div>`).join('');
   const tb=[1,2,3,4,5].map(k=>`<tr><td>${k<5?k+'주 연속':'5주째부터'}</td><td>+${chWon(chWk(k))}</td></tr>`).join('');
-  return `<div class="card chc"><div class="row between"><h2>30일 챌린지</h2><button type="button" data-chreset>다시 시작</button></div>
-  <p class="chamt">달성 금액 <b>${chWon(c.earned)}</b></p>
+  return `<div class="card chc"><div class="row between"><h2>30일 챌린지</h2><span class="row"><button type="button" data-chout>출금</button><button type="button" data-chreset>다시 시작</button></span></div>
+  <p class="chamt">잔액 <b>${chWon(c.bal)}</b></p>
+  <p class="chsub">총 적립 ${chWon(c.earned)}${c.drawn?` · 출금 ${chWon(c.drawn)}`:''} <span>출금하지 않으면 계속 쌓여요</span></p>
   ${rows}
   <p class="chnote" style="margin-top:12px">운동·영어·공부를 따로 계산해요. 한 항목을 한 날 하면 하루 1,000원(3개 모두 하면 3,000원)이에요. 한 주(일~토)에 2일까지 쉬어도 그 주는 완료로 쳐서 주간 보너스를 받고, 완료한 주가 이어질수록 보너스가 올라가요. 한 주를 못 채우면 다음 완료한 주는 1만원부터 다시 시작해요.</p>
   <table class="chtb"><thead><tr><th>주간 보너스(한 항목)</th><th>금액</th></tr></thead><tbody>${tb}</tbody></table>
+  ${c.outs.length?`<div class="chwd"><b>출금 내역</b>${c.outs.slice(-5).reverse().map(w=>`<div><span>${+w.date.slice(5,7)}/${+w.date.slice(8)}</span><span>-${chWon(w.amt)}</span><button type="button" data-chwdel="${w.id}" aria-label="출금 취소">취소</button></div>`).join('')}</div>`:''}
   <p class="chnote">시작일 ${+c.st.slice(5,7)}/${+c.st.slice(8)} · 오늘 ${c.tcount}/3 완료</p></div>`;
 }
 const evMapB=e=>e.place?`<span class="evmp" role="link" data-evmap="${esc(e.place)}">지도</span>`:'';
@@ -2980,7 +2993,15 @@ document.addEventListener('change',async e=>{
   catch(_){toast('파일을 읽지 못했어요.')}
 });
 
+const FLAME_P='M12 2c1.2 3.6 5.2 5.6 5.2 10.6a5.2 5.2 0 0 1-10.4 0c0-2.1 1-3.7 2.1-4.7.3 1.6 1 2.3 2.1 2.6C10.8 8.6 10.4 5.2 12 2z';
+const FLAME_C=['#c9c2b4','#f4b400','#f4b400','#f28a1a','#2f7df6'];
+function flameBadge(it,id){
+  const lv=Math.min(4,it.ws);if(!lv&&!(it.alive&&it.wd>=1))return '';
+  const col=FLAME_C[lv],y=lv===1?24*.75:0;
+  return `<span class="flm${lv===4?' blue':''}" title="${it.ws?it.ws+'주 연속':'이번 주 진행 중'}"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="fc${id}"><rect x="0" y="${y}" width="24" height="${24-y}"/></clipPath></defs><path d="${FLAME_P}" fill="#fff" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>${lv?`<path d="${FLAME_P}" fill="${col}" clip-path="url(#fc${id})"/>`:''}</svg>${it.ws?`<i>${it.ws}</i>`:''}</span>`;
+}
 function renderHome(){
+  const CH=chalCalc();
   const t=today(),wk=inWeek(db.records.map(r=>({...r,date:r.date.slice(0,10)}))),s=invSum(),cl=inWeek(db.clogs),g=db.settings.goals;
   const kinds=Object.keys(TYPES).filter(k=>db.records.some(r=>r.date.startsWith(t)&&r.type===k)),fitOk=kinds.length>0,e=engToday(),certOk=db.clogs.some(x=>x.date===t)||(db.qdays||[]).includes(t);
   const certP=g.certMin?Math.min(100,Math.round(sum(cl,'min')/g.certMin*100)):certOk?100:0;
@@ -2988,10 +3009,10 @@ function renderHome(){
   const sec=(v,title,body,open)=>`<div class="card sum">${open?`<button class="sumhead" data-open="${open}">`:'<div class="sumhead">'}<span class="ic" style="--c:${LOOK[v][0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LOOK[v][1]}"/></svg></span><h2>${title}</h2>${open?'<span class="chev"></span></button>':'</div>'}${body}</div>`;
   $('#v-home').innerHTML=`
   <div class="top2">${wxHTML()}
-  <div class="rings"><button data-open="fit" aria-label="운동, 오늘 ${fitOk?'완료':'아직'}"><span class="ring ficons" style="--p:${fitOk?100:0};--c:#2e9e52">${fitOk?kinds.map(k=>ic(k)).join(''):'<b>–</b>'}</span>운동<small>${fitOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
-  <button data-open="english" aria-label="영어, 오늘 ${e.p}%"><span class="ring" style="--p:${e.p};--c:#1f7ae0"><b>${e.p}%</b></span>영어<small>신규 ${e.nDone}/${e.nAll} · 복습 ${e.rDone}/${e.rTot}</small></button>
-  <button data-open="cert" aria-label="공부, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>공부<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
-  ${(()=>{const c=chalCalc(),n=c.earned,sh=n>=10000?String(+(n/10000).toFixed(1))+'만':n>=1000?Math.floor(n/1000)+'천':String(n);return `<button type="button" data-chgo aria-label="챌린지 달성 금액 ${chWon(n)}"><span class="ring" style="--p:${c.pct};--c:#e0a31a"><b>${sh}</b></span>금액</button>`})()}</div></div>
+  <div class="rings"><button data-open="fit" aria-label="운동, 오늘 ${fitOk?'완료':'아직'}"><span class="ring ficons" style="--p:${fitOk?100:0};--c:#2e9e52">${fitOk?kinds.map(k=>ic(k)).join(''):'<b>–</b>'}</span>운동${flameBadge(CH.items[0],0)}<small>${fitOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
+  <button data-open="english" aria-label="영어, 오늘 ${e.p}%"><span class="ring" style="--p:${e.p};--c:#1f7ae0"><b>${e.p}%</b></span>영어${flameBadge(CH.items[1],1)}<small>신규 ${e.nDone}/${e.nAll} · 복습 ${e.rDone}/${e.rTot}</small></button>
+  <button data-open="cert" aria-label="공부, 주간 목표 ${certP}%, 오늘 ${certOk?'완료':'아직'}"><span class="ring" style="--p:${certP};--c:#8b55d6"><b>${certP}%</b></span>공부${flameBadge(CH.items[2],2)}<small>${certOk?'✓ 오늘 완료':'오늘 아직'}</small></button>
+  ${(()=>{const c=CH,sh=n=>n>=1000000?Math.round(n/10000)+'만':n>=10000?String(+(n/10000).toFixed(1))+'만':n>=1000?Math.floor(n/1000)+'천':String(n);return `<button type="button" data-chgo aria-label="챌린지 잔액 ${chWon(c.bal)}, 총액 ${chWon(c.earned)}"><span class="ring sq" style="--p:${c.pct}"><b>${sh(c.bal)}</b><em>총 ${sh(c.earned)}</em></span>금액</button>`})()}</div></div>
   ${evHTML()}
   ${todoHTML()}
   ${chalHTML()}
@@ -3002,14 +3023,16 @@ function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focu
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
 const RENDER={invest:renderInvest,cert:renderCert};
 $('#v-home').onclick=e=>{
-  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo]');
+  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel]');
   if(td){const d=td.dataset;
+    if('chout' in d){const c=chalCalc();if(c.bal<=0)return toast('출금할 잔액이 없어요.');const v=prompt('출금할 금액(원)을 입력하세요.\n잔액 '+chWon(c.bal),String(c.bal));if(v===null)return;const n=Math.round(+String(v).replace(/[^0-9.]/g,''));if(!(n>0))return toast('금액을 확인해 주세요.');if(n>c.bal)return toast('잔액보다 많이 출금할 수 없어요.');commit(()=>{db.challenge.out=(db.challenge.out||[]).concat({id:uid(),date:today(),amt:n})},chWon(n)+' 출금했어요.');return}
+    if('chwdel' in d){if(confirm('이 출금을 취소할까요? 금액이 잔액으로 돌아와요.'))commit(()=>{db.challenge.out=(db.challenge.out||[]).filter(w=>w.id!==d.chwdel)});return}
     if('chgo' in d){document.querySelector('.chc')?.scrollIntoView({behavior:'smooth',block:'start'});return}
     if('tdadd' in d){tdAdd();return}
     if('tdtog' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdtog);if(t)t.done=!t.done});return}
     if('tddel' in d){commit(()=>{db.todos=db.todos.filter(x=>x.id!==d.tddel)});return}
     if('tdhide' in d){tdHide=!tdHide;try{localStorage.setItem('fitlog.tdhide',tdHide?'1':'0')}catch(_){}renderHome();return}
-    if('chreset' in d){if(confirm('챌린지를 오늘부터 다시 시작할까요?\n지금까지 쌓은 일수와 달성 금액이 0으로 돌아가요.'))commit(()=>{db.challenge={start:today()}});return}
+    if('chreset' in d){if(confirm('챌린지를 오늘부터 다시 시작할까요?\n지금까지 쌓은 일수와 잔액, 출금 내역이 모두 0으로 돌아가요.'))commit(()=>{db.challenge={start:today(),out:[]}});return}
   }
   const mp=e.target.closest('[data-evmap]');if(mp){e.preventDefault();window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mp.dataset.evmap),'_blank','noopener');return}
   const b=e.target.closest('button');if(!b)return;
@@ -3169,7 +3192,7 @@ function mergeDB(a,b){
   const m=(x,y,k)=>[...new Map([...x,...y].map(i=>[i[k],i])).values()];
   const o={...a,records:m(a.records,b.records,'id'),courses:m(a.courses,b.courses,'id'),body:m(a.body,b.body,'date'),snaps:m(a.snaps,b.snaps,'date').sort((p,q)=>p.date.localeCompare(q.date)),market:{...a.market}};
   for(const k of LIFE_LISTS())o[k]=m(a[k],b[k],'id');
-  o.todos=m(a.todos||[],b.todos||[],'id');o.challenge={start:[a.challenge?.start,b.challenge?.start].filter(Boolean).sort()[0]||''};
+  o.todos=m(a.todos||[],b.todos||[],'id');o.challenge={start:[a.challenge?.start,b.challenge?.start].filter(Boolean).sort()[0]||'',out:m((a.challenge?.out||[]),(b.challenge?.out||[]),'id')};
   for(const k in b.market)if(!o.market[k]||b.market[k].date>o.market[k].date)o.market[k]=b.market[k];
   o.srs=mergeSrs(a.srs,b.srs);o.qsrs=mergeSrs(a.qsrs,b.qsrs);o.qdays=[...new Set([...(a.qdays||[]),...(b.qdays||[])])].sort();o.edays=[...new Set([...(a.edays||[]),...(b.edays||[])])].sort();
   return o;
