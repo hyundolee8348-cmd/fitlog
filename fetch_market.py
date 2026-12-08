@@ -1,5 +1,5 @@
 """시장 지표를 받아 market.json을 만든다. 일부가 실패하면 직전 게시 값을 유지한다."""
-import csv, io, json, os, re, signal, sys, urllib.request
+import csv, io, json, os, re, signal, sys, urllib.request, zipfile
 from datetime import date, datetime, timedelta, timezone
 
 try:
@@ -124,6 +124,36 @@ BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, 
 
 _fred_dead = False
 
+def m2_fed_zip(since):
+    """연준 데이터 내려받기(H.6 전체 묶음)에서 월간 M2(계절조정)를 꺼낸다. 1959년부터 있다."""
+    req = urllib.request.Request('https://www.federalreserve.gov/datadownload/Output.aspx?rel=H6&filetype=zip',
+                                 headers={'User-Agent': BROWSER})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        z = zipfile.ZipFile(io.BytesIO(r.read()))
+    seen = []
+    for name in z.namelist():
+        if not name.lower().endswith('.csv'):
+            continue
+        rows = list(csv.reader(io.StringIO(z.read(name).decode('utf-8-sig', 'replace'))))
+        head = {r[0].strip().lower(): r for r in rows[:8] if r}
+        desc = head.get('series description')
+        if not desc:
+            continue
+        for c in range(1, len(desc)):
+            d = desc[c].lower()
+            if 'm2' in d and len(seen) < 6:
+                seen.append(desc[c][:70])
+            if re.search(r'\bm2\b', d) and 'seasonally adjusted' in d and 'not seasonally' not in d and 'month' in d:
+                out = []
+                for r in rows:
+                    if len(r) > c and re.fullmatch(r'\d{4}-\d{2}', r[0].strip()) and r[c].strip() not in ('', 'ND', 'NC'):
+                        out.append((r[0].strip() + '-01', float(r[c])))
+                out = [x for x in out if x[0] >= str(since)]
+                if out:
+                    return out
+    print('M2 연준 묶음에서 못 찾음. 후보:', seen)
+    return []
+
 def m2(since=date.today() - timedelta(days=150)):
     """미국 M2 통화량(FRED M2SL, 월간, 10억 달러). FRED 공개 파일이 느려서 시간을 넉넉히 주고 두 주소를 두 번씩 시도한다."""
     def parse_csv(t):
@@ -157,6 +187,12 @@ def m2(since=date.today() - timedelta(days=150)):
                 return out
         except Exception as e:
             print('M2 FRED API 실패:', repr(e)[:120])
+    try:  # 연준 데이터 내려받기 묶음(전체 기간)
+        out = m2_fed_zip(since)
+        if out:
+            return out
+    except Exception as e:
+        print('M2 연준 묶음 실패:', repr(e)[:120])
     try:  # 연준 H.6 발표 페이지(최근 1년 안팎만 있어 마지막 보루로만 쓴다)
         t = re.sub(r'<[^>]+>', ' ', get('https://www.federalreserve.gov/releases/h6/current/default.htm', BROWSER, 60))
         mon = {m: i + 1 for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])}
