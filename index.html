@@ -58,7 +58,7 @@ button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 .map.leaflet-container{display:block}
 .map.small{height:240px;min-height:240px;margin-top:10px}
 .ex{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
-.set{display:grid;grid-template-columns:34px repeat(4,minmax(0,1fr)) 30px 30px;gap:4px;align-items:center;margin-top:4px}
+.set{display:grid;grid-template-columns:28px repeat(4,minmax(0,1fr)) 30px 30px;gap:4px;align-items:center;margin-top:4px}
 .set input{width:100%;padding:7px 4px;text-align:center}.set button{padding:7px 0}
 .set.done input{background:var(--soft)}
 dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;width:min(640px,94vw);max-height:90vh;padding:16px}
@@ -310,6 +310,7 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 .tdr .tdx{width:auto!important;min-width:46px;font-size:12px!important;padding:0 8px!important;border-radius:999px!important;background:var(--soft,#eee)!important}.tdhb{display:block;width:100%;margin-top:10px;background:none!important;border:0!important;color:var(--muted);font-size:13px;min-height:34px;box-shadow:none!important}.tdr.hid .tdt{color:var(--muted)}.tdr.hid button{min-height:30px;padding:0 10px;font-size:12px}
 .tdr .tdx{min-width:44px!important}.tdmv{flex:none;display:flex;flex-direction:column;gap:2px}.tdmv button{width:28px;height:20px;min-height:0;padding:0;font-size:10px;line-height:1;border-radius:6px;background:var(--soft,#eee);border:0;color:var(--muted)}.tdmv button:disabled{opacity:.3}.tdsec{margin:14px 0 2px;font-size:12px;font-weight:700;color:var(--muted)}.tdsec small{font-weight:600;margin-left:4px}.tdr.done .tdx{background:none!important;color:var(--muted)}
 .stm{padding:7px 0!important;font-size:11px;font-weight:700;white-space:nowrap;border-radius:8px}.stm.on{background:#2e9e52!important;color:#fff!important}.exclk{min-height:18px;margin:2px 0 6px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent,#8a5a2b)}.totbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 10px;padding:10px 12px;border-radius:14px;background:var(--soft,#eee);font-size:13px}.totbar b{font-size:18px;font-variant-numeric:tabular-nums;margin-left:4px}.totbar button{min-height:34px}
+.set .srun{color:#2e9e52;font-weight:700}
 </style>
 </head>
 <body>
@@ -675,10 +676,10 @@ function renderForm(){
       <div class="grid"><label>운동 종류<input data-x="name" list="exList" maxlength="60" value="${esc(e.name)}"></label>
       <label>부위<select data-x="part">${options(PARTS.map(p=>[p,p]),e.part)}</select></label>
       <label>이 운동 소요시간 (분)<input data-x="min" type="number" min="0" step="any" value="${e.sec?+(e.sec/60).toFixed(2):''}"></label></div>
-      <div class="row" style="margin:6px 0"><button type="button" data-act="watch" aria-pressed="${watch?.ex===e}">${watch?.ex===e?'⏹ 운동 종료':'⏱ 소요시간 재기'}</button><span class="muted">${lastText(e.name)}</span></div>
+      <div class="row" style="margin:6px 0"><button type="button" class="${setWatch?.ex===e?'primary':''}" data-act="setMain" aria-pressed="${setWatch?.ex===e}">${exMainLabel(e)}</button>${watch?.ex===e?'<button type="button" data-act="watch">⏹ 운동 종료</button>':''}<span class="muted">${lastText(e.name)}</span></div>
       <div class="exclk" data-exclock>${exLine(e)}</div>
       <div class="set muted"><span>세트</span><span>무게(kg)</span><span>횟수</span><span>시간(초)</span><span>휴식(초)</span><span>완료</span><span></span></div>
-      ${e.sets.map((t,j)=>`<div class="set ${t.done?'done':''}" data-j="${j}"><button type="button" class="stm${setWatch?.set===t?' on':''}" data-act="setTimer" aria-label="${j+1}세트 소요시간 ${setWatch?.set===t?'종료':'재기'}">${j+1}${setWatch?.set===t?'⏹':'▶'}</button>${['kg','reps','sec','rest'].map(k=>`<input type="number" min="0" step="any" inputmode="decimal" data-s="${k}" aria-label="${j+1}세트 ${{kg:'무게',reps:'횟수',sec:'시간(초)',rest:'휴식(초)'}[k]}" value="${t[k]||(k==='kg'?0:'')}">`).join('')}<button type="button" data-act="done" aria-pressed="${t.done}" aria-label="세트 완료">✓</button><button type="button" data-act="delSet" aria-label="세트 삭제">✕</button></div>`).join('')}
+      ${e.sets.map((t,j)=>`<div class="set ${t.done?'done':''}" data-j="${j}"><span class="${setWatch?.set===t?'srun':''}">${j+1}</span>${['kg','reps','sec','rest'].map(k=>`<input type="number" min="0" step="any" inputmode="decimal" data-s="${k}" aria-label="${j+1}세트 ${{kg:'무게',reps:'횟수',sec:'시간(초)',rest:'휴식(초)'}[k]}" value="${t[k]||(k==='kg'?0:'')}">`).join('')}<button type="button" data-act="done" aria-pressed="${t.done}" aria-label="세트 완료">✓</button><button type="button" data-act="delSet" aria-label="세트 삭제">✕</button></div>`).join('')}
       <div class="row between" style="margin-top:8px"><button type="button" data-act="addSet">+ 세트 추가</button><button type="button" class="danger" data-act="delEx">운동 삭제</button></div>
     </div>`).join('')}
     <div class="row"><button type="button" data-act="addEx">+ 운동 추가</button><button type="button" data-act="copyLast">직전 루틴 불러오기</button></div>
@@ -770,6 +771,11 @@ function startSet(e,set){
 function stopTotal(){if(!totWatch)return;F.sec=Math.round(totWatch.base+(Date.now()-totWatch.t)/1000);totWatch=null}
 function stopAll(){stopSet(true);endRest();stopEx(true);stopTotal()}
 const stopWatch=()=>{stopAll()},stopRest=()=>{endRest()};
+function nextSetIdx(e){return e.sets.findIndex(x=>!x.done&&!x.sec)}
+function exMainLabel(e){
+  if(setWatch?.ex===e)return `⏹ ${e.sets.indexOf(setWatch.set)+1}세트 종료`;
+  const k=nextSetIdx(e);return `▶ ${(k<0?e.sets.length:k)+1}세트 시작`;
+}
 function exLine(e){
   const parts=[],n=s=>e.sets.indexOf(s)+1;
   if(watch?.ex===e)parts.push(`운동 ${clock(watch.base+(Date.now()-watch.t)/1000)}`);else if(e.sec)parts.push(`운동 ${clock(e.sec)}`);
@@ -803,6 +809,7 @@ function onClick(ev){
   else if(a==='delSet'){const set=e.sets[+b.closest('.set').dataset.j];if(setWatch?.set===set)setWatch=null;if(restWatch?.set===set)restWatch=null;e.sets.splice(+b.closest('.set').dataset.j,1)}
   else if(a==='done'){const s=e.sets[b.closest('.set').dataset.j];s.done=!s.done}
   else if(a==='watch'){if(watch?.ex===e)stopEx(false);else startEx(e)}
+  else if(a==='setMain'){if(setWatch?.ex===e)stopSet(false);else{let k=nextSetIdx(e),set;if(k<0){set={...(e.sets.at(-1)||{reps:10,kg:0}),sec:0,rest:0,done:false};e.sets.push(set)}else set=e.sets[k];startSet(e,set)}}
   else if(a==='setTimer'){const set=e.sets[b.closest('.set').dataset.j];if(setWatch?.set===set)stopSet(false);else startSet(e,set)}
   else if(a==='totEnd'){if(!confirm('전체 운동을 종료할까요? 진행 중인 측정이 모두 멈춰요.'))return;stopAll();toast('전체 운동 시간 '+clock(F.sec)+'을 기록했어요.')}
   else if(a==='copyLast'){
