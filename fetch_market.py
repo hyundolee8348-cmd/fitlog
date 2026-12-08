@@ -106,6 +106,8 @@ def sp500(since=SINCE):
 
 BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
 
+_fred_dead = False
+
 def m2(since=date.today() - timedelta(days=150)):
     """미국 M2 통화량(FRED M2SL, 월간, 10억 달러). FRED 공개 파일이 느려서 시간을 넉넉히 주고 두 주소를 두 번씩 시도한다."""
     def parse_csv(t):
@@ -116,15 +118,19 @@ def m2(since=date.today() - timedelta(days=150)):
     urls = [(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL&cosd={since}', parse_csv),
             ('https://fred.stlouisfed.org/data/M2SL.txt', parse_txt),
             ('https://fred.stlouisfed.org/series/M2SL/downloaddata/M2SL.csv', parse_csv)]
-    for attempt in range(2):
-        for url, parse in urls:
+    global _fred_dead
+    for url, parse in ([] if _fred_dead else urls):
+        if True:
             try:
-                out = [x for x in parse(get(url, BROWSER, 75)) if x[0] >= str(since)]
+                out = [x for x in parse(get(url, BROWSER, 15)) if x[0] >= str(since)]
                 if out:
                     return out
                 print('M2 공개 파일에 값이 없음:', url.split('/')[-1][:20])
             except Exception as e:
                 print('M2 공개 파일 실패:', url.split('/')[-1][:20], repr(e)[:120])
+                if isinstance(e, (TimeoutError, OSError)):
+                    _fred_dead = True
+                    break
     try:  # 연준 H.6 발표 페이지(최근 1년 안팎만 있어 마지막 보루로만 쓴다)
         t = re.sub(r'<[^>]+>', ' ', get('https://www.federalreserve.gov/releases/h6/current/default.htm', BROWSER, 60))
         mon = {m: i + 1 for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])}
