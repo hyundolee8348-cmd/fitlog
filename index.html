@@ -495,7 +495,7 @@ function cleanLife(d){
   for(const [id,x] of Object.entries(d.srs&&typeof d.srs==='object'?d.srs:{}))if(okSid(id)&&x&&typeof x==='object')out.srs[id]={box:Math.min(5,Math.floor(num(x.box))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),t:isDate(x.t)?x.t:'',iv:Math.min(365,Math.floor(num(x.iv))),r:isDate(x.r)?x.r:'',ok:Math.min(9999,Math.floor(num(x.ok)))};
   out.sday={date:isDate(d.sday?.date)?d.sday.date:'',from:0,ids:Array.isArray(d.sday?.ids)?d.sday.ids.filter(id=>typeof id==='string'&&okSid(id)).slice(0,10):null,all:Array.isArray(d.sday?.all)?d.sday.all.filter(id=>typeof id==='string'&&okSid(id)).slice(0,10):null};
   out.qsrs={};
-  for(const [id,x] of Object.entries(d.qsrs&&typeof d.qsrs==='object'?d.qsrs:{}))if(okId(id)&&x&&typeof x==='object')out.qsrs[id]={box:Math.min(5,Math.max(0,Math.floor(num(x.box)))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),ok:Math.floor(num(x.ok)),t:isDate(x.t)?x.t:''};
+  for(const [id,x] of Object.entries(d.qsrs&&typeof d.qsrs==='object'?d.qsrs:{}))if(okId(id)&&x&&typeof x==='object')out.qsrs[id]={box:Math.min(5,Math.max(0,Math.floor(num(x.box)))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),ok:Math.floor(num(x.ok)),t:isDate(x.t)?x.t:'',iv:Math.min(365,Math.max(0,Math.floor(num(x.iv)))),r:isDate(x.r)?x.r:''};
   out.qdays=[...new Set((Array.isArray(d.qdays)?d.qdays:[]).filter(isDate))].sort().slice(-800);
   out.edays=[...new Set((Array.isArray(d.edays)?d.edays:[]).filter(isDate))].sort().slice(-800);
   out.snaps=(Array.isArray(d.snaps)?d.snaps:[]).filter(s=>isDate(s?.date)).map(s=>({date:s.date,value:num(s.value),cost:num(s.cost)}));
@@ -1980,28 +1980,50 @@ function qOpts(c){
   const bad=wr.slice(0,3);
   return bad.length>=1?shuffle([c.a,...bad]):null;
 }
-function qStart(ids0){
-  const due=shuffle(qDueList()),nw=qNewList().slice(0,10);
-  const ids=ids0||[...due.slice(0,30),...nw].map(c=>c.id);
-  if(!ids.length)return toast('지금 풀 카드가 없어요. 카드를 추가하거나 내일 다시 오세요.');
-  qz={ids,i:0,show:false,pick:null,opts:null,ok:0,ng:0,again:new Set(),mode:qMode};
+const QK={due:'오늘의 복습',ahead:'미리 풀기',redo:'다시 풀기',new:'신규 테스트',unit:'연습'};
+let qSet=false,qOpen=false,qLShow=false;
+const qRated=()=>qz&&(qz.kind==='due'||qz.kind==='ahead'||qz.kind==='unit');
+function qStart(ids0,kind){
+  kind=kind||'due';
+  const ids=ids0||qDueList().map(c=>c.id);
+  if(!ids.length)return toast('지금 풀 문제가 없어요.');
+  qz={ids:shuffle(ids),n:ids.length,i:0,show:false,pick:null,opts:null,ok:0,ng:0,kind,mode:qMode};
   $('#qzDlg').showModal();qDraw();
 }
-function qRate(c,good){
-  const r=db.qsrs[c.id]||{box:0,due:today(),wrong:0,ok:0,t:''};
-  if(good){r.box=Math.min(5,r.box+1);r.due=addDays(QIV[r.box]);r.ok++;qz.ok++}
-  else{r.box=0;r.due=today();r.wrong++;qz.ng++;if(!qz.again.has(c.id)){qz.again.add(c.id);qz.ids.push(c.id)}}
-  r.t=today();db.qsrs[c.id]=r;
-  db.qdays=db.qdays||[];if(!db.qdays.includes(today()))db.qdays.push(today());
+function qLearn(id,r){
+  const x=db.qsrs[id]||{box:0,due:today(),wrong:0,ok:0,t:'',iv:0};
+  if(r==='again'){x.wrong++;x.iv=0;x.due=today();x.box=0}
+  else{x.ok=(x.ok||0)+1;const d=nextIv(x,'easy',false);x.iv=d;x.due=addDays(d);x.box=d>=21?5:d>=10?4:d>=4?3:d>=2?2:d>=1?1:0}
+  x.t=today();db.qsrs[id]=x;qMark();
+  const dd=qDay();dd.ids=dd.ids.filter(i=>i!==id);qDaySave(dd);
+}
+const qMark=()=>{db.qdays=db.qdays||[];if(!db.qdays.includes(today()))db.qdays.push(today())};
+function qApply(c,r){
+  const relearn=qz.i>=qz.n,x=db.qsrs[c.id]||{box:0,due:today(),wrong:0,ok:0,t:'',iv:0};
+  const bad=r==='again'||r==='hard';
+  if(bad){x.wrong++;qz.ng++}else{x.ok=(x.ok||0)+1;qz.ok++}
+  if(qz.kind!=='redo'){
+    const d=qz.kind==='new'?(bad?0:1):nextIv(x,r,relearn);
+    x.iv=d;x.due=addDays(d);x.box=d>=21?5:d>=10?4:d>=4?3:d>=2?2:d>=1?1:0;
+    if(qz.kind==='due'||qz.kind==='unit')x.r=today();
+  }
+  x.t=today();db.qsrs[c.id]=x;qMark();
+  if(r==='again'&&qz.kind!=='redo'&&qz.i<qz.n)qz.ids.push(c.id);
   save();
 }
+const qRateBtns=(c,choice)=>{
+  const x=db.qsrs[c.id],rl=qz.i>=qz.n;
+  if(choice&&!qRated())return `<button class="primary wide-btn" type="button" data-znext>다음</button>`;
+  if(qRated())return `<p class="muted" style="margin:12px 0 6px">얼마나 쉬웠나요? 고른 만큼 다음 복습이 미뤄져요.</p><div class="rate">${RATES.map(([k,n])=>`<button type="button" data-zrate="${k}" class="r-${k}"><b>${n}</b><small>${ivLabel(nextIv(x,k,rl))}</small></button>`).join('')}</div>`;
+  return `<div class="rate"><button type="button" data-zrate="good">알아요</button><button type="button" data-zrate="again">헷갈려요</button></div>`;
+};
 function qDraw(){
   const box=$('#qzDlg'),close='<button type="button" data-zx>닫기</button>';
   if(!qz)return;
   if(qz.i>=qz.ids.length){
-    box.innerHTML=`<div class="row between"><h2>퀴즈 끝</h2>${close}</div>
+    box.innerHTML=`<div class="row between"><h2>${QK[qz.kind]} 끝</h2>${close}</div>
       <p class="qbig">맞힘 <b>${qz.ok}</b> · 헷갈림 <b>${qz.ng}</b></p>
-      <p class="muted">헷갈린 카드는 오늘 안에 한 번 더 나오고, 맞힌 카드는 점점 늦게 나와요.</p>
+      <p class="muted">${qz.kind==='redo'?'이 연습은 복습 일정을 바꾸지 않아요.':'헷갈린 문제는 곧 다시 나오고, 쉬운 문제는 점점 늦게 나와요.'}</p>
       <button class="primary wide-btn" type="button" data-zx>확인</button>`;return;
   }
   const c=cardById(qz.ids[qz.i]);
@@ -2010,20 +2032,19 @@ function qDraw(){
   if(c.net){if(qIsChoice(c)&&mode==='choice')opts=c.ty==='O/X'?['O','X']:c.o;else mode='card'}
   else if(mode==='choice'){if(!qz.opts)qz.opts=qOpts(c);opts=qz.opts;if(!opts)mode='card'}
   if(opts)qz.opts=opts;
-  const meta=(c.net?[c.topic,c.ty]:[c.deck,c.topic]).filter(Boolean).map(esc).join(' · ');
+  const meta=[QK[qz.kind],...(c.net?[c.topic,c.ty]:[c.deck,c.topic])].filter(Boolean).map(esc).join(' · ');
   const theory=c.theory?`<div class="qth"><b>${c.net?'해설':'이론·해설'}</b><p>${esc(c.theory)}</p></div>`:'';
   const extra=c.net&&!qIsChoice(c)&&c.o.length?`<pre class="qpre">${esc(c.o.join('\n'))}</pre>`:'';
   let body='';
   if(mode==='card'){
-    body=qz.show?`<div class="qans"><small>정답</small><p>${esc(c.a)}</p></div>${theory}
-      <div class="rate"><button type="button" data-zrate="1">알아요</button><button type="button" data-zrate="0">헷갈려요</button></div>`
+    body=qz.show?`<div class="qans"><small>정답</small><p>${esc(c.a)}</p></div>${theory}${qRateBtns(c)}`
       :`<button class="primary wide-btn" type="button" data-zshow>정답 보기</button>`;
   }else{
     const done=qz.pick!==null,good=done&&qIsOk(c,qz.pick);
     body=`<div class="qopts">${opts.map((o,i)=>`<button type="button" class="qopt${done?(qIsOk(c,i)?' ok':i===qz.pick?' no':''):''}" data-zpick="${i}" ${done?'disabled':''}>${c.net&&c.ty==='객관식'?QNO[i]+' ':''}${esc(o)}</button>`).join('')}</div>
-      ${done?`<p class="${good?'qgood':'qbad'}">${good?'정답이에요':'오답이에요'}</p>${good&&!c.net?'':`<div class="qans"><small>정답</small><p>${esc(c.a)}</p></div>`}${theory}<button class="primary wide-btn" type="button" data-znext>다음</button>`:''}`;
+      ${done?`<p class="${good?'qgood':'qbad'}">${good?'정답이에요':'오답이에요'}</p>${good&&!c.net?'':`<div class="qans"><small>정답</small><p>${esc(c.a)}</p></div>`}${theory}${qRateBtns(c,1)}`:''}`;
   }
-  box.innerHTML=`<div class="row between"><h2>${qz.i+1} / ${qz.ids.length}</h2>${close}</div>
+  box.innerHTML=`<div class="row between"><h2>${qz.i+1} / ${qz.ids.length}${qz.i>=qz.n?' · 다시 보기':''}</h2>${close}</div>
     ${meta?`<p class="muted">${meta}</p>`:''}<p class="qq">${qFmt(c.q)}</p>${extra}${body}`;
 }
 document.addEventListener('click',e=>{
@@ -2043,8 +2064,8 @@ $('#qzDlg').addEventListener('click',e=>{
   if(b.hasAttribute('data-zimp'))return qImportRun();
   const c=cardById(qz.ids[qz.i]);
   if(b.hasAttribute('data-zshow')){qz.show=true;return qDraw()}
-  if(b.dataset.zrate!==undefined&&c){qRate(c,b.dataset.zrate==='1');qz.i++;qz.show=false;qz.opts=null;return qDraw()}
-  if(b.dataset.zpick!==undefined&&c){qz.pick=+b.dataset.zpick;qRate(c,qIsOk(c,qz.pick));return qDraw()}
+  if(b.dataset.zrate!==undefined&&c){qApply(c,b.dataset.zrate);qz.i++;qz.show=false;qz.pick=null;qz.opts=null;return qDraw()}
+  if(b.dataset.zpick!==undefined&&c){qz.pick=+b.dataset.zpick;if(!qRated())qApply(c,qIsOk(c,qz.pick)?'good':'again');return qDraw()}
   if(b.hasAttribute('data-znext')){qz.i++;qz.pick=null;qz.opts=null;qz.show=false;return qDraw()}
 });
 function qImportOpen(){
@@ -2070,27 +2091,40 @@ function qImportRun(){
   $('#qzDlg').close();
   commit(()=>{db.qcards.push(...add)},`카드 ${add.length}장을 넣었어요${skip?` (${skip}줄 건너뜀)`:''}.`);
 }
+const qDay=()=>{try{const d=JSON.parse(localStorage.getItem('fitlog.qday')||'null');if(d&&d.date===today())return d}catch(_){}return qRoll()};
+function qRoll(){
+  const seen=id=>db.qsrs[id],ids=[...shuffle(NET_CARDS.filter(c=>!seen(c.id))),...shuffle(NET_CARDS.filter(c=>seen(c.id)))].slice(0,10).map(c=>c.id);
+  const d={date:today(),ids,all:[...ids]};qDaySave(d);return d;
+}
+const qDaySave=d=>{try{localStorage.setItem('fitlog.qday',JSON.stringify(d))}catch(_){}};
+const qSetBox=()=>qSet?`<div class="expl" style="margin-top:10px"><p><b>복습 간격 가중치</b></p><p class="muted">1(짧게)~5(길게), 3이 기본입니다. 아주 어려움은 항상 바로 다시 나옵니다. 영어와 같은 설정이에요.</p>${[['easy','쉬움'],['good','보통'],['hard','어려움']].map(([k,n])=>`<div class="row between" style="margin:6px 0"><span>${n}</span><span class="seg" style="margin:0">${[1,2,3,4,5].map(v=>`<button data-srsw="${k}:${v}" aria-pressed="${(db.settings.srsW?.[k]||3)===v}" aria-label="${SRSL[v-1]}">${v}</button>`).join('')}</span></div>`).join('')}<p class="muted">새 문제를 처음 풀면: 어려움 ${ivLabel(nextIv(null,'hard'))} · 보통 ${ivLabel(nextIv(null,'good'))} · 쉬움 ${ivLabel(nextIv(null,'easy'))} 뒤에 다시 나옵니다.</p><button data-zreset class="danger" style="margin-top:8px">네트워크 학습 이력 리셋</button></div>`:'';
 function qHTML(){
   const decks=[...new Set(allCards().map(c=>c.deck))];
   if(qDeck&&!decks.includes(qDeck))qDeck='';
-  const due=qDueList().length,nw=qNewList().length,n=Math.min(30,due)+Math.min(10,nw);
+  const all=qAll(),seenAll=all.filter(c=>db.qsrs[c.id]),due=qDueList().length,mastered=seenAll.filter(c=>db.qsrs[c.id].box>=4).length;
+  const redoN=all.filter(c=>db.qsrs[c.id]&&db.qsrs[c.id].r===today()).length;
   const chip=(attr,v,t,on)=>`<button type="button" data-${attr}="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
   const chips=decks.length>1?`<div class="hchips">${[['','전체'],...decks.map(d=>[d,d])].map(([v,t])=>chip('zdeck',v,t,v===qDeck)).join('')}</div>`:'';
   const showU=!qDeck||qDeck===NET_DECK;
   if(!showU)qUnits.clear();
   const uc=u=>NET_CARDS.filter(c=>c.u===u&&db.qsrs[c.id]&&db.qsrs[c.id].due<=today()).length;
   const uchips=showU?`<div class="hchips multi">${[['','모든 단원'],...Object.keys(NET.u).map(u=>[u,u+'. '+NET.u[u].s+(uc(+u)?' ·'+uc(+u):'')])].map(([v,t])=>chip('zunit',v,t,(v===''?!qUnits.size:qUnits.has(+v)))).join('')}</div>`:'';
-  const groups={};for(const c of qAll())((groups[c.deck]??={})[c.topic||'기타']??=[]).push(c);
+  const groups={};for(const c of all)((groups[c.deck]??={})[c.topic||'기타']??=[]).push(c);
   const theory=Object.entries(groups).map(([d,ts])=>Object.entries(ts).map(([t,cs])=>`<details><summary>${esc(d)} · ${esc(t)} (${cs.length})</summary>${cs.map(c=>`<div class="qth"><b>${qFmt(c.q)}</b><p>정답: ${esc(c.a)}</p>${c.theory?`<p>${esc(c.theory)}</p>`:''}</div>`).join('')}</details>`).join('')).join('');
   const mine=db.qcards.filter(c=>!qDeck||c.deck===qDeck);
-  return `<div class="card"><h2>복습 퀴즈</h2>
-    ${chips}${uchips}${tiles([['문제',qAll().length+'개'],['오늘 복습',due+'개'],['새 문제',nw+'개']])}
+  const res=qOpen?`<div class="expl" style="margin-top:10px"><p><b>단원별 결과</b></p>${unitRowsHTML()}</div>`:'';
+  return `<div class="card"><div class="row between head"><h2>복습 퀴즈</h2><span class="row"><button type="button" data-zres aria-expanded="${qOpen}">${qOpen?'결과 닫기':'결과 보기'}</button><button type="button" data-zset aria-expanded="${qSet}">간격 설정</button></span></div>
+    <p class="muted">복습 대기 ${due}개 · 학습한 문제 ${seenAll.length}개 · 익힌 문제 ${mastered}개</p>${qSetBox()}
+    ${chips}<p class="muted" style="margin:8px 0 4px">복습할 단원 (여러 개 선택할 수 있어요)</p>${uchips}
     <div class="seg qseg" role="group" aria-label="퀴즈 방식"><button type="button" data-zmode="choice" aria-pressed="${qMode==='choice'}">유형대로</button><button type="button" data-zmode="card" aria-pressed="${qMode==='card'}">카드</button></div>
-    <p class="muted">${qMode==='choice'?'객관식·O/X는 보기를 누르고, 나머지는 정답을 보고 스스로 평가해요.':'모든 문제를 정답 보기 → 알아요/헷갈려요로 풀어요.'}</p>
-    <button class="primary wide-btn" type="button" data-zstart ${n?'':'disabled'}>${n?`퀴즈 시작 (${n}문제)`:'오늘은 풀 문제가 없어요'}</button>
-    <div class="row" style="margin-top:8px"><button type="button" data-zall ${qAll().length?'':'disabled'}>${qUnits.size?'선택한 단원':'선택한 범위'} 전부 풀기 (${qAll().length})</button></div></div>
+    ${due?`<button class="primary wide-btn" type="button" data-zstart>오늘의 복습 퀴즈 ${due}문제 시작</button>`:empty(seenAll.length?'오늘 복습할 문제가 없습니다. 아래 "미리 풀기"로 앞당겨 공부할 수 있어요.':'학습 탭에서 오늘의 10문제를 공부하면 복습 퀴즈에 들어갑니다.')}
+    <div class="row" style="margin-top:8px"><button type="button" data-zahead>미리 풀기 (10문제)</button><button type="button" data-zredo ${redoN?'':'disabled'}>오늘 푼 복습 다시 풀기${redoN?` (${redoN})`:''}</button></div>
+    <div class="row" style="margin-top:8px"><button type="button" data-zall ${all.length?'':'disabled'}>${qUnits.size?'선택한 단원':'선택한 범위'} 전부 풀기 (${all.length})</button></div>${res}</div>
   <div class="card"><h2>해설 모아보기</h2><p class="muted">단원별로 문제와 정답, 해설을 다시 읽어 봐요.</p>${theory}</div>
   <div class="card">${head('내 문제 카드','qcard')}<div class="row" style="margin-bottom:8px"><button type="button" data-zimport>한꺼번에 넣기</button></div>${listing('qcard',[...mine].reverse(),c=>line('qcard',c.id,esc(c.q.length>50?c.q.slice(0,50)+'…':c.q),[c.deck,c.topic].filter(Boolean).map(esc).join(' · '),db.qsrs[c.id]?'':'새 카드'),'직접 만든 카드가 없어요. 위 버튼으로 하나씩 또는 한꺼번에 넣을 수 있어요.')}</div>`;
+}
+function unitRowsHTML(){
+  return Object.keys(NET.u).map(u=>{const cs=NET_CARDS.filter(c=>c.u===+u),st=netStat(cs);return `<div class="urow"><span>${u}. ${esc(NET.u[u].s)}</span><div class="ubar"><i style="width:${Math.round(st.seen/cs.length*100)}%"></i></div><small>${st.seen}/${cs.length}${st.rate!==null?' · 정답률 '+st.rate+'%':''}</small></div>`}).join('');
 }
 const netStat=cs=>{let ok=0,ng=0,seen=0;for(const c of cs){const r=db.qsrs[c.id];if(r){seen++;ok+=r.ok||0;ng+=r.wrong||0}}return{seen,ok,ng,rate:ok+ng?Math.round(ok/(ok+ng)*100):null}};
 const NOTE_C={'시험 포인트':'ex','주의':'wn','핵심 정리':'kp','비유로 이해하기':'an','수업 실습 연결':'lb','스스로 확인':'kp'};
@@ -2116,10 +2150,19 @@ function learnHTML(){
     }
     stCh=0;
   }
-  const all=netStat(NET_CARDS),due=NET_CARDS.filter(c=>db.qsrs[c.id]&&db.qsrs[c.id].due<=today()).length;
-  return `<div class="card"><h2>${esc(NET_DECK)}</h2><p class="muted">12개 장으로 기본 내용을 읽고, 장마다 문제로 바로 확인해요. 틀린 문제는 복습 탭에서 다시 나와요.</p>
-    ${tiles([['푼 문제',all.seen+'/'+NET_CARDS.length],['정답률',all.rate===null?'-':all.rate+'%'],['오늘 복습',due+'개']])}
-    <button class="primary wide-btn" type="button" data-stab="review">복습 퀴즈 하러 가기</button></div>
+  const d=qDay(),ids=d.ids.filter(id=>NET_MAP[id]),total=d.all.length,cur=ids[0]?NET_MAP[ids[0]]:null;
+  const done=db.clogs.some(x=>x.date===today()&&x.memo==='네트워크 오늘의 10문제'),newN=d.all.filter(id=>NET_MAP[id]).length;
+  let list;
+  if(cur){
+    const extra=!qIsChoice(cur)&&cur.o.length?`<pre class="qpre">${esc(cur.o.join('\n'))}</pre>`:'';
+    const opts=qIsChoice(cur)&&cur.ty==='객관식'?`<div class="qopts">${cur.o.map((o,i)=>`<div class="qopt${qLShow&&i===cur.ci?' ok':''}">${QNO[i]} ${esc(o)}</div>`).join('')}</div>`:'';
+    list=`<p class="muted">${total-ids.length+1} / ${total}</p><div class="sent"><small class="muted">${esc(cur.topic)} · ${esc(cur.ty)}</small><p class="qq">${qFmt(cur.q)}</p>${extra}${opts}${qLShow?`<div class="qans"><small>정답</small><p>${esc(cur.a)}</p></div><div class="qth"><b>해설</b><p>${esc(cur.theory)}</p></div>`:''}</div>
+      <div class="rate" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" data-zlk="${cur.id}" class="r-easy"><b>알아요</b><small>쉬운 문제</small></button><button type="button" data-zlf="${cur.id}" class="r-again"><b>헷갈려요</b><small>복습에 추가</small></button></div>
+      <div class="sbtn"><button type="button" data-zlshow>${qLShow?'정답·해설 가리기':'정답·해설 보기'}</button></div>`;
+  }else list=empty('오늘 문제를 모두 정리했어요. 더 하고 싶으면 새로 뽑으세요.');
+  return `<div class="card"><h2>오늘의 10문제</h2><p class="muted">아직 안 푼 문제부터 무작위로 한 문제씩 나와요. 정답과 해설을 읽고 "알아요", "헷갈려요"를 누르면 다음 문제로 넘어가고 알맞게 복습에 들어갑니다.</p>${list}
+    <button class="primary wide-btn" type="button" data-zldone ${done||!ids.length?'disabled':''} style="margin-top:12px">${done?'오늘 학습 완료':'남은 문제 학습 완료 (10분 기록 + 복습 예약)'}</button>
+    <div class="row" style="margin-top:8px"><button type="button" data-znewtest ${newN?'':'disabled'}>오늘 신규 ${newN}문제 테스트</button><button type="button" data-zroll>새 10문제 뽑기</button></div></div>
   <div class="card"><h2>기본 내용</h2>${NET.ch.map(ch=>{const cs=NET_CARDS.filter(c=>ch.u.includes(c.u)),st=netStat(cs);return `<button type="button" class="chbtn" data-zch="${ch.n}"><b>${ch.n}장 ${esc(ch.t)}</b><small>문제 ${cs.length}개 · 푼 ${st.seen}${st.rate!==null?' · 정답률 '+st.rate+'%':''}</small></button>`}).join('')}</div>`;
 }
 /* 자격증 */
@@ -2607,9 +2650,19 @@ for(const v in RENDER)$('#v-'+v).onclick=e=>{
   if(d.stab){stTab=d.stab;stCh=0;RENDER.cert();scrollTo(0,0);return}
   if(d.zch){stCh=+d.zch;RENDER.cert();scrollTo(0,0);return}
   if('zchx' in d){stCh=0;RENDER.cert();scrollTo(0,0);return}
-  if(d.zchq){const ch=NET.ch.find(x=>x.n===+d.zchq);return qStart(shuffle(NET_CARDS.filter(c=>ch.u.includes(c.u))).slice(0,20).map(c=>c.id))}
+  if(d.zchq){const ch=NET.ch.find(x=>x.n===+d.zchq);return qStart(shuffle(NET_CARDS.filter(c=>ch.u.includes(c.u))).slice(0,20).map(c=>c.id),'unit')}
+  if('zres' in d){qOpen=!qOpen;RENDER.cert();return keep()}
+  if('zset' in d){qSet=!qSet;RENDER.cert();return keep()}
+  if('zahead' in d){const ids=qAll().filter(c=>db.qsrs[c.id]&&db.qsrs[c.id].due>today()).sort((a,b)=>db.qsrs[a.id].due.localeCompare(db.qsrs[b.id].due)).slice(0,10).map(c=>c.id);if(!ids.length)return toast('미리 풀 문제가 없습니다. 학습한 문제가 더 쌓이면 가능해요.');return qStart(ids,'ahead')}
+  if('zredo' in d){const ids=qAll().filter(c=>db.qsrs[c.id]&&db.qsrs[c.id].r===today()).map(c=>c.id);if(!ids.length)return toast('오늘 푼 복습 문제가 없습니다.');return qStart(ids,'redo')}
+  if('zreset' in d){if(!confirm('네트워크 학습 이력을 모두 지울까요?\n복습 일정과 정답률이 초기화됩니다. 공부 시간 기록은 그대로 남습니다.'))return;qSet=false;try{localStorage.removeItem('fitlog.qday')}catch(_){}commit(()=>{db.qsrs={}},'네트워크 학습 이력을 리셋했어요.');return keep()}
+  if('zlshow' in d){qLShow=!qLShow;RENDER.cert();return keep()}
+  if(d.zlk||d.zlf){const id=d.zlk||d.zlf,r=d.zlk?'easy':'again';qLShow=false;commit(()=>qLearn(id,r),d.zlk?'쉬운 문제로 표시했어요.':'복습에 추가했어요.');return keep()}
+  if('zldone' in d){const dd=qDay(),rest=dd.ids.filter(id=>NET_MAP[id]);commit(()=>{db.clogs.push({id:uid(),date:today(),cert:'',min:10,memo:'네트워크 오늘의 10문제'});for(const id of rest)if(!db.qsrs[id])db.qsrs[id]={box:0,due:addDays(1),wrong:0,ok:0,t:today(),iv:0,r:''};qMark()},'학습 기록을 저장하고 내일 복습을 예약했습니다.');return keep()}
+  if('znewtest' in d){const ids=qDay().all.filter(id=>NET_MAP[id]);if(!ids.length)return toast('오늘 신규 문제가 없습니다.');return qStart(ids,'new')}
+  if('zroll' in d){qLShow=false;qDaySave(qRoll());RENDER.cert();return keep()}
   if(d.zunit!==undefined){if(d.zunit==='')qUnits.clear();else{const u=+d.zunit;qUnits.has(u)?qUnits.delete(u):qUnits.add(u)}RENDER.cert();return keep()}
-  if('zall' in d){const ids=shuffle(qAll()).map(c=>c.id);return qStart(ids)}
+  if('zall' in d){const ids=shuffle(qAll()).map(c=>c.id);return qStart(ids,'unit')}
   if('zdeck' in d){qDeck=d.zdeck;RENDER.cert();return keep()}
   if(d.zmode){qMode=d.zmode;RENDER.cert();return keep()}
   if('zstart' in d)return qStart();
