@@ -123,6 +123,12 @@ SOURCES = {'kospi': first(kospi, lambda s: yahoo('%5EKS11', s)), 'fx': fx, 'btc'
 START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'gold': date(2000, 9, 1), 'sp500': date(1990, 1, 2), 'nasdaq': date(1971, 2, 5),
          'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2), 'm2': date(1990, 1, 1)}
 
+def gold_old():
+    """1950~2000년 금값(달러/온스, 월간). 일별 자료가 있는 2000년 9월 이전만 쓴다."""
+    rows = csv.DictReader(io.StringIO(get('https://raw.githubusercontent.com/datasets/gold-prices/main/data/monthly.csv')))
+    return [(r['Date'] + '-01', float(r['Price'])) for r in rows
+            if r.get('Price') and '1950-01' <= r['Date'] < '2000-09']
+
 def published(name):
     return json.loads(get(os.environ['SITE_URL'].rstrip('/') + '/' + name))
 
@@ -143,6 +149,11 @@ def history(out):
         if have:
             series[name] = sorted(have.items())
             print(f'{name} 과거 데이터: {len(have)}건 ({series[name][0][0]}부터)')
+    try:
+        series['gold_old'] = old.get('gold_old') or gold_old()
+        print(f"gold_old 과거 데이터: {len(series['gold_old'])}건")
+    except Exception as e:
+        print(f'::warning::gold_old 과거 데이터 실패 ({type(e).__name__})')
     with open(out, 'w', encoding='utf-8') as f:
         json.dump({'series': series}, f, separators=(',', ':'))
 
