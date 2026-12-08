@@ -2447,7 +2447,7 @@ function cmpHTML(){
       if(seg.length>1)zone.push(seg);
       const zoneF=zone.map(sg=>sg.map(([d])=>[d,sm.get(d)]));
       fv.push({nm,mdl,cur,fnow,c:src.c,zone,zoneF,ax:src===own?'C':'A'});
-      const thr={k:k+'T',n:nm+' 기준선',c:'#8f8f8f',fair:1,thr:1,p:ser.p.map(([d,v])=>[d,v*1.15])};
+      const thr={k:k+'T',n:nm+' 매수선',c:'#8f8f8f',fair:1,thr:1,p:ser.p.map(([d,v])=>[d,v*.85])};
       if(src===own){ownF=ser;ownT=thr}else{left.push(ser);left.push(thr)}
     }
   }
@@ -2487,7 +2487,7 @@ function cmpHTML(){
   const ctl=`<div class="cmpctl">${sel('cmpR','기간',CMP_R,cmpS.r)}${sel('cmpU','왼쪽 단위',[['idx','지수(시작=100)'],['abs','실제 가격($)']],cmpS.u)}${sel('cmpLS','왼쪽 눈금',[['log','로그'],['lin','선형']],cmpS.ls)}${sel('cmpB','비트코인 표시',[['left','왼쪽 눈금과 함께'],['own','보조축 따로']],cmpS.b)}${abs?'':sel('cmpM','M2 표시',[['same','같은 지수 눈금'],['zero','오른쪽 눈금 0부터'],['fit','오른쪽 눈금 구간 맞춤']],cmpS.m)}${(abs||cmpS.m!=='same')?sel('cmpRS','오른쪽(M2) 눈금',cmpS.m==='zero'&&!abs?[['lin','선형']]:[['lin','선형'],['log','로그']],cmpS.m==='zero'&&!abs?'lin':cmpS.rs):''}${sel('cmpF','적정가격 모델',[['on','표시'],['off','숨김']],cmpS.f)}${cmpS.f==='on'?sel('cmpZ','회색 구간 표시',[['fair','적정가 점선 위'],['actual','실제 가격선 위'],['band','배경 띠']],cmpS.z):''}${sel('cmpY','미국 10년 금리',[['off','숨김'],['on','표시']],cmpS.y)}</div>`;
   const md=d=>d.slice(0,4)+'.'+ +d.slice(5,7)+'.'+ +d.slice(8);
   const leg=[...[...left.filter(x=>!x.fair),...(own?[own]:[])].map(x=>{const a=x.p[0][1],b=x.p.at(-1)[1],v=(b/a-1)*100;return `<span><u style="background:${x.c}"></u>${x.n}${x.late?' ('+x.late.slice(0,4)+'~)':''} ${abs?`<b>${fmtL(b)}</b>`:`<span class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1)}%</span>`}</span>`}),
-    ...(fv.length?[`<span><u style="background:repeating-linear-gradient(90deg,#888 0 3px,transparent 3px 6px)"></u>점선 = 적정가격</span>`,`<span><u style="background:#8f8f8f;height:6px"></u>회색 굵은선 = 실제가가 적정가×1.15 이상 (가는 회색 점선 = 그 기준선)</span>`]:[]),
+    ...(fv.length?[`<span><u style="background:repeating-linear-gradient(90deg,#888 0 3px,transparent 3px 6px)"></u>점선 = 적정가격</span>`,`<span><u style="background:#8f8f8f;height:6px"></u>굵은 회색 = 실제가가 적정가×1.15 이상 (이익 실현) · 가는 회색 점선 = 적정가×0.85 (15% 낮은 선)</span>`]:[]),
     ...(yl?[`<span><u style="background:${yl.c}"></u>미국 10년 <b>${yl.p.at(-1)[1].toFixed(2)}%</b></span>`]:[]),
     ...(right?[`<span><u style="background:${right.c}"></u>M2 ${abs?`<b>${fmtR(right.p.at(-1)[1])}</b>`:`<span class="${right.p.at(-1)[1]>=right.p[0][1]?'up':'down'}">${((right.p.at(-1)[1]/right.p[0][1]-1)*100>0?'+':'')}${((right.p.at(-1)[1]/right.p[0][1]-1)*100).toFixed(1)}%</span>`}</span>`]:[])].join('');
   const nL=left.length&&A?`<div class="cmpax l">${A.t.map(v=>`<span style="top:${top(A.Y,v)}">${fmtL(v)}</span>`).join('')}</div>`:'';
