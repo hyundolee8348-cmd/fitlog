@@ -307,6 +307,8 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 .rings .flm{width:auto!important;height:auto!important}.rings .flm svg{width:13px!important;height:13px!important;display:inline-block!important;vertical-align:-2px}
 .rings .flm{position:relative!important;display:inline-block!important;width:13px!important;height:13px!important;vertical-align:-2px}.rings .flm svg{vertical-align:top!important}.rings .flm i{position:absolute;left:50%;top:calc(100% - 1px);transform:translateX(-50%);margin:0!important;font:700 8px/1 system-ui;vertical-align:baseline!important}
 .rings .flm{width:17px!important;height:17px!important;vertical-align:-2px}.rings .flm svg{width:17px!important;height:17px!important}.rings .flm i,.rings .flm.blue i{left:0!important;right:0!important;top:auto!important;bottom:1px!important;transform:none!important;text-align:center;font:700 8px/1 system-ui!important;color:#fff!important;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000!important}
+.tdr .tdx{width:auto!important;min-width:46px;font-size:12px!important;padding:0 8px!important;border-radius:999px!important;background:var(--soft,#eee)!important}.tdhb{display:block;width:100%;margin-top:10px;background:none!important;border:0!important;color:var(--muted);font-size:13px;min-height:34px;box-shadow:none!important}.tdr.hid .tdt{color:var(--muted)}.tdr.hid button{min-height:30px;padding:0 10px;font-size:12px}
+.tdr .tdx{min-width:44px!important}.tdmv{flex:none;display:flex;flex-direction:column;gap:2px}.tdmv button{width:28px;height:20px;min-height:0;padding:0;font-size:10px;line-height:1;border-radius:6px;background:var(--soft,#eee);border:0;color:var(--muted)}.tdmv button:disabled{opacity:.3}.tdsec{margin:14px 0 2px;font-size:12px;font-weight:700;color:var(--muted)}.tdsec small{font-weight:600;margin-left:4px}.tdr.done .tdx{background:none!important;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -543,7 +545,7 @@ function cleanLife(d){
   for(const [id,x] of Object.entries(d.qsrs&&typeof d.qsrs==='object'?d.qsrs:{}))if(okId(id)&&x&&typeof x==='object')out.qsrs[id]={box:Math.min(5,Math.max(0,Math.floor(num(x.box)))),due:isDate(x.due)?x.due:ymd(new Date()),wrong:Math.floor(num(x.wrong)),ok:Math.floor(num(x.ok)),t:isDate(x.t)?x.t:'',iv:Math.min(365,Math.max(0,Math.floor(num(x.iv)))),r:isDate(x.r)?x.r:''};
   out.qdays=[...new Set((Array.isArray(d.qdays)?d.qdays:[]).filter(isDate))].sort().slice(-800);
   out.edays=[...new Set((Array.isArray(d.edays)?d.edays:[]).filter(isDate))].sort().slice(-800);
-  out.todos=(Array.isArray(d.todos)?d.todos:[]).filter(t=>t&&typeof t==='object'&&typeof t.text==='string'&&t.text.trim()).slice(-300).map(t=>({id:okId(t.id)?t.id:uid(),text:str(t.text,100),done:!!t.done}));
+  out.todos=(Array.isArray(d.todos)?d.todos:[]).filter(t=>t&&typeof t==='object'&&typeof t.text==='string'&&t.text.trim()).slice(-300).map(t=>({id:okId(t.id)?t.id:uid(),text:str(t.text,100),done:!!t.done,hold:!!(t.hold||t.hide)}));
   out.challenge={start:isDate(d.challenge?.start)?d.challenge.start:'',out:(Array.isArray(d.challenge?.out)?d.challenge.out:[]).filter(w=>w&&isDate(w.date)&&Number.isFinite(+w.amt)&&+w.amt>0).slice(-300).map(w=>({id:okId(w.id)?w.id:uid(),date:w.date,amt:Math.round(+w.amt)}))};
   out.snaps=(Array.isArray(d.snaps)?d.snaps:[]).filter(s=>isDate(s?.date)).map(s=>({date:s.date,value:num(s.value),cost:num(s.cost)}));
   return out;
@@ -2787,13 +2789,18 @@ function chalCalc(){
   const earnedAll=items.reduce((a,b)=>a+b.earned,0),outs=db.challenge.out||[],drawn=outs.reduce((a,b)=>a+b.amt,0);
   return {st,items,earned:earnedAll,drawn,outs,bal:Math.max(0,earnedAll-drawn),tcount:items.filter(i=>i.today).length,pct:sd?Math.round(((sd-1)%90+1)/90*100):0};
 }
-let tdHide=false;try{tdHide=localStorage.getItem('fitlog.tdhide')==='1'}catch(_){}
+let tdHide=true;try{tdHide=localStorage.getItem('fitlog.tdhide')!=='0'}catch(_){}
 function todoHTML(){
-  const L=db.todos||[],open=L.filter(t=>!t.done),done=L.filter(t=>t.done);
-  const row=t=>`<div class="tdr${t.done?' done':''}"><button type="button" class="tdc" data-tdtog="${t.id}" aria-label="${t.done?'완료 취소':'완료'}" aria-pressed="${t.done}">${t.done?'✓':''}</button><span class="tdt">${esc(t.text)}</span><button type="button" class="tdx" data-tddel="${t.id}" aria-label="삭제">×</button></div>`;
-  return `<div class="card tdc2"><div class="row between"><h2>할 일 <small class="muted">${done.length}/${L.length}</small></h2>${done.length?`<button type="button" data-tdhide>${tdHide?'완료 보기':'완료 숨기기'}</button>`:''}</div>
+  const ALL=db.todos||[],act=ALL.filter(t=>!t.done&&!t.hold),hold=ALL.filter(t=>t.hold&&!t.done),done=ALL.filter(t=>t.done);
+  const arrows=(t,i)=>`<span class="tdmv"><button type="button" data-tdup="${t.id}" aria-label="위로"${i===0?' disabled':''}>▲</button><button type="button" data-tddn="${t.id}" aria-label="아래로"${i===act.length-1?' disabled':''}>▼</button></span>`;
+  const row=(t,i)=>`<div class="tdr"><button type="button" class="tdc" data-tdtog="${t.id}" aria-label="완료" aria-pressed="false"></button><span class="tdt">${esc(t.text)}</span><button type="button" class="tdx" data-tdhold="${t.id}" aria-label="보류">보류</button>${arrows(t,i)}</div>`;
+  const hrow=t=>`<div class="tdr hid"><span class="tdt">${esc(t.text)}</span><button type="button" data-tdrest="${t.id}">복원</button><button type="button" data-tddel="${t.id}">삭제</button></div>`;
+  const drow=t=>`<div class="tdr done"><button type="button" class="tdc" data-tdtog="${t.id}" aria-label="완료 취소" aria-pressed="true">✓</button><span class="tdt">${esc(t.text)}</span><button type="button" class="tdx" data-tddel="${t.id}" aria-label="삭제">삭제</button></div>`;
+  return `<div class="card tdc2"><div class="row between"><h2>할 일 <small class="muted">${done.length}/${act.length+done.length}</small></h2></div>
   <div class="tdadd"><input id="tdIn" maxlength="100" placeholder="할 일을 입력하세요" enterkeyhint="done" autocomplete="off"><button type="button" data-tdadd>추가</button></div>
-  ${open.map(row).join('')}${tdHide?'':done.map(row).join('')}${!L.length?'<p class="muted" style="margin:8px 0 0;font-size:13px">할 일이 없어요. 위에 입력해서 추가해 보세요.</p>':(!open.length&&tdHide?`<p class="muted" style="margin:8px 0 0;font-size:13px">모두 완료했어요. 완료한 ${done.length}개는 숨겨져 있어요.</p>`:'')}</div>`;
+  ${act.map(row).join('')}${!ALL.length?'<p class="muted" style="margin:8px 0 0;font-size:13px">할 일이 없어요. 위에 입력해서 추가해 보세요.</p>':(!act.length?'<p class="muted" style="margin:8px 0 0;font-size:13px">진행 중인 할 일이 없어요.</p>':'')}
+  ${hold.length?`<div class="tdsec">보류 <small>${hold.length}</small></div>${hold.map(hrow).join('')}`:''}
+  ${done.length?`<button type="button" class="tdhb" data-tdhide aria-expanded="${!tdHide}">완료 ${done.length}개 ${tdHide?'보기':'숨기기'}</button>${tdHide?'':done.map(drow).join('')}`:''}</div>`;
 }
 function chalHTML(){
   const c=chalCalc();
@@ -3023,14 +3030,17 @@ function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focu
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
 const RENDER={invest:renderInvest,cert:renderCert};
 $('#v-home').onclick=e=>{
-  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel]');
+  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel],[data-tdhold],[data-tdrest],[data-tdup],[data-tddn]');
   if(td){const d=td.dataset;
     if('chout' in d){const c=chalCalc();if(c.bal<=0)return toast('출금할 잔액이 없어요.');const v=prompt('출금할 금액(원)을 입력하세요.\n잔액 '+chWon(c.bal),String(c.bal));if(v===null)return;const n=Math.round(+String(v).replace(/[^0-9.]/g,''));if(!(n>0))return toast('금액을 확인해 주세요.');if(n>c.bal)return toast('잔액보다 많이 출금할 수 없어요.');commit(()=>{db.challenge.out=(db.challenge.out||[]).concat({id:uid(),date:today(),amt:n})},chWon(n)+' 출금했어요.');return}
     if('chwdel' in d){if(confirm('이 출금을 취소할까요? 금액이 잔액으로 돌아와요.'))commit(()=>{db.challenge.out=(db.challenge.out||[]).filter(w=>w.id!==d.chwdel)});return}
     if('chgo' in d){document.querySelector('.chc')?.scrollIntoView({behavior:'smooth',block:'start'});return}
     if('tdadd' in d){tdAdd();return}
-    if('tdtog' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdtog);if(t)t.done=!t.done});return}
-    if('tddel' in d){commit(()=>{db.todos=db.todos.filter(x=>x.id!==d.tddel)});return}
+    if('tdtog' in d){let nowDone=false;commit(()=>{const t=db.todos.find(x=>x.id===d.tdtog);if(t){t.done=!t.done;nowDone=t.done}},null);if(nowDone&&tdHide)toast('완료했어요. 아래 \'완료\'에서 볼 수 있어요.');return}
+    if('tdhold' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdhold);if(t)t.hold=true},'보류로 옮겼어요.');return}
+    if('tdrest' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdrest);if(t)t.hold=false});return}
+    if('tdup' in d||'tddn' in d){const id=d.tdup||d.tddn,dir='tdup' in d?-1:1;commit(()=>{const L=db.todos,idx=L.map((x,k)=>(!x.done&&!x.hold)?k:-1).filter(k=>k>=0),pos=idx.findIndex(k=>L[k].id===id),to=pos+dir;if(pos<0||to<0||to>=idx.length)return;[L[idx[pos]],L[idx[to]]]=[L[idx[to]],L[idx[pos]]]});return}
+    if('tddel' in d){if(confirm('이 항목을 영구 삭제할까요? 되돌릴 수 없어요.'))commit(()=>{db.todos=db.todos.filter(x=>x.id!==d.tddel)});return}
     if('tdhide' in d){tdHide=!tdHide;try{localStorage.setItem('fitlog.tdhide',tdHide?'1':'0')}catch(_){}renderHome();return}
     if('chreset' in d){if(confirm('챌린지를 오늘부터 다시 시작할까요?\n지금까지 쌓은 일수와 잔액, 출금 내역이 모두 0으로 돌아가요.'))commit(()=>{db.challenge={start:today(),out:[]}});return}
   }
