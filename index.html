@@ -2052,7 +2052,7 @@ document.addEventListener('click',e=>{
   else if(e.target.closest('[data-ma-close]'))$('#maDlg').close();
 });
 document.addEventListener('change',e=>{
-  const cm={cmpR:'r',cmpU:'u',cmpLS:'ls',cmpRS:'rs',cmpM:'m',cmpB:'b',cmpY:'y',cmpF:'f'}[e.target.id];
+  const cm={cmpR:'r',cmpU:'u',cmpLS:'ls',cmpRS:'rs',cmpM:'m',cmpB:'b',cmpY:'y',cmpF:'f',cmpZ:'z'}[e.target.id];
   if(cm){cmpS[cm]=e.target.value;try{localStorage.setItem(CMP_KEY,JSON.stringify(cmpS))}catch(_){}const y=scrollY;renderInvest();scrollTo(0,y);return}
   if(e.target.id!=='miniSel')return;
   miniR=e.target.value;try{localStorage.setItem(MINI_KEY,miniR)}catch(_){}
@@ -2388,7 +2388,7 @@ function miniHist(k){
     ${ma?`<div class="mfoot muted"><span class="mal">${MAC.map(([n,c])=>`<span><u style="background:${c}"></u>${n}`+'</span>').join('')}일</span>${cline}</div>`:''}</button>`;
 }
 const CMP_R=[['3m','3개월'],['12m','1년'],['36m','3년'],['60m','5년'],['120m','10년'],['240m','20년'],['360m','30년'],['1950','1950년~']],CMP_KEY='fitlog.cmp';
-let cmpS=(()=>{const d={r:'60m',u:'idx',ls:'log',rs:'lin',m:'same',b:'left',y:'off',f:'on'};try{const j=JSON.parse(localStorage.getItem(CMP_KEY)||'{}');if(CMP_R.some(x=>x[0]===j.r))d.r=j.r;if(['idx','abs'].includes(j.u))d.u=j.u;if(['log','lin'].includes(j.ls))d.ls=j.ls;if(['log','lin'].includes(j.rs))d.rs=j.rs;if(['same','zero','fit'].includes(j.m))d.m=j.m;if(['left','own'].includes(j.b))d.b=j.b;if(['on','off'].includes(j.y))d.y=j.y;if(['on','off'].includes(j.f))d.f=j.f}catch(e){}return d})();
+let cmpS=(()=>{const d={r:'60m',u:'idx',ls:'log',rs:'lin',m:'same',b:'left',y:'off',f:'on',z:'fair'};try{const j=JSON.parse(localStorage.getItem(CMP_KEY)||'{}');if(CMP_R.some(x=>x[0]===j.r))d.r=j.r;if(['idx','abs'].includes(j.u))d.u=j.u;if(['log','lin'].includes(j.ls))d.ls=j.ls;if(['log','lin'].includes(j.rs))d.rs=j.rs;if(['same','zero','fit'].includes(j.m))d.m=j.m;if(['left','own'].includes(j.b))d.b=j.b;if(['on','off'].includes(j.y))d.y=j.y;if(['on','off'].includes(j.f))d.f=j.f;if(['fair','actual','band'].includes(j.z))d.z=j.z}catch(e){}return d})();
 // 단순 적정가격 모델: ln(가격) = a + b·ln(M2) + c·미국10년금리 (월간 자료에 최소제곱으로 맞춤)
 function fairModel(raw,M,Y){
   if(!raw||raw.length<24||M.length<24||Y.length<24)return null;
@@ -2445,7 +2445,8 @@ function cmpHTML(){
       const sm=new Map(ser.p.map(r=>[r[0],r[1]])),zone=[];let seg=[];
       for(const [d,v] of src.p){const f=sm.get(d);if(f&&v/f>=1.15)seg.push([d,v]);else{if(seg.length>1)zone.push(seg);seg=[]}}
       if(seg.length>1)zone.push(seg);
-      fv.push({nm,mdl,cur,fnow,c:src.c,zone,ax:src===own?'C':'A'});
+      const zoneF=zone.map(sg=>sg.map(([d])=>[d,sm.get(d)]));
+      fv.push({nm,mdl,cur,fnow,c:src.c,zone,zoneF,ax:src===own?'C':'A'});
       const thr={k:k+'T',n:nm+' 기준선',c:'#8f8f8f',fair:1,thr:1,p:ser.p.map(([d,v])=>[d,v*1.15])};
       if(src===own){ownF=ser;ownT=thr}else{left.push(ser);left.push(thr)}
     }
@@ -2483,7 +2484,7 @@ function cmpHTML(){
   const top=(Y,v)=>((Y(v)/H)*100).toFixed(2)+'%';
   const grid=A?A.t.map(v=>`<line x1="0" x2="${W}" y1="${A.Y(v)}" y2="${A.Y(v)}" stroke="var(--muted)" stroke-opacity=".22" stroke-width=".7"/>`).join('')+(abs?'':`<line x1="0" x2="${W}" y1="${A.Y(100)}" y2="${A.Y(100)}" stroke="var(--muted)" stroke-opacity=".7" stroke-dasharray="3 3" stroke-width=".8"/>`):'';
   const sel=(id,label,opts,cur)=>`<label>${label}<select id="${id}">${opts.map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`).join('')}</select></label>`;
-  const ctl=`<div class="cmpctl">${sel('cmpR','기간',CMP_R,cmpS.r)}${sel('cmpU','왼쪽 단위',[['idx','지수(시작=100)'],['abs','실제 가격($)']],cmpS.u)}${sel('cmpLS','왼쪽 눈금',[['log','로그'],['lin','선형']],cmpS.ls)}${sel('cmpB','비트코인 표시',[['left','왼쪽 눈금과 함께'],['own','보조축 따로']],cmpS.b)}${abs?'':sel('cmpM','M2 표시',[['same','같은 지수 눈금'],['zero','오른쪽 눈금 0부터'],['fit','오른쪽 눈금 구간 맞춤']],cmpS.m)}${(abs||cmpS.m!=='same')?sel('cmpRS','오른쪽(M2) 눈금',cmpS.m==='zero'&&!abs?[['lin','선형']]:[['lin','선형'],['log','로그']],cmpS.m==='zero'&&!abs?'lin':cmpS.rs):''}${sel('cmpF','적정가격 모델',[['on','표시'],['off','숨김']],cmpS.f)}${sel('cmpY','미국 10년 금리',[['off','숨김'],['on','표시']],cmpS.y)}</div>`;
+  const ctl=`<div class="cmpctl">${sel('cmpR','기간',CMP_R,cmpS.r)}${sel('cmpU','왼쪽 단위',[['idx','지수(시작=100)'],['abs','실제 가격($)']],cmpS.u)}${sel('cmpLS','왼쪽 눈금',[['log','로그'],['lin','선형']],cmpS.ls)}${sel('cmpB','비트코인 표시',[['left','왼쪽 눈금과 함께'],['own','보조축 따로']],cmpS.b)}${abs?'':sel('cmpM','M2 표시',[['same','같은 지수 눈금'],['zero','오른쪽 눈금 0부터'],['fit','오른쪽 눈금 구간 맞춤']],cmpS.m)}${(abs||cmpS.m!=='same')?sel('cmpRS','오른쪽(M2) 눈금',cmpS.m==='zero'&&!abs?[['lin','선형']]:[['lin','선형'],['log','로그']],cmpS.m==='zero'&&!abs?'lin':cmpS.rs):''}${sel('cmpF','적정가격 모델',[['on','표시'],['off','숨김']],cmpS.f)}${cmpS.f==='on'?sel('cmpZ','회색 구간 표시',[['fair','적정가 점선 위'],['actual','실제 가격선 위'],['band','배경 띠']],cmpS.z):''}${sel('cmpY','미국 10년 금리',[['off','숨김'],['on','표시']],cmpS.y)}</div>`;
   const md=d=>d.slice(0,4)+'.'+ +d.slice(5,7)+'.'+ +d.slice(8);
   const leg=[...[...left.filter(x=>!x.fair),...(own?[own]:[])].map(x=>{const a=x.p[0][1],b=x.p.at(-1)[1],v=(b/a-1)*100;return `<span><u style="background:${x.c}"></u>${x.n}${x.late?' ('+x.late.slice(0,4)+'~)':''} ${abs?`<b>${fmtL(b)}</b>`:`<span class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1)}%</span>`}</span>`}),
     ...(fv.length?[`<span><u style="background:repeating-linear-gradient(90deg,#888 0 3px,transparent 3px 6px)"></u>점선 = 적정가격</span>`,`<span><u style="background:#8f8f8f;height:6px"></u>회색 굵은선 = 실제가가 적정가×1.15 이상 (가는 회색 점선 = 그 기준선)</span>`]:[]),
@@ -2496,7 +2497,7 @@ function cmpHTML(){
   const nY=yl&&Yx?`<div class="cmpax r" ${rs()}>${Yx.t.map(v=>`<span style="top:${top(Yx.Y,v)};color:${yl.c}">${+v.toFixed(2)}%</span>`).join('')}</div>`:'';
 
 
-  const zsvg=fv.map(f=>{const Y=f.ax==='C'?Cx?.Y:A?.Y;return Y?f.zone.map(sg=>line({p:sg,c:'#8f8f8f',fair:1},Y,false,6)).join(''):''}).join('');
+  const zsvg=fv.map(f=>{const Y=f.ax==='C'?Cx?.Y:A?.Y;if(cmpS.z==='band')return f.zone.map(sg=>`<rect x="${X(sg[0][0]).toFixed(1)}" y="0" width="${Math.max(2,X(sg.at(-1)[0])-X(sg[0][0])).toFixed(1)}" height="${H}" fill="#8f8f8f" fill-opacity=".16"/>`).join('');return Y?(cmpS.z==='fair'?f.zoneF:f.zone).map(sg=>line({p:sg,c:'#8f8f8f',fair:1},Y,false,6)).join(''):''}).join('');
   const svg=`${grid}${zsvg}${A?left.map(x=>line(x,A.Y,x.thr?'1 4':x.fair?'1.5 3':!!x.dash,x.thr?1:x.fair?1.6:x.dash?2.2:1.7)).join(''):''}${right&&Bx?line(right,Bx.Y,true,2.2):''}${own&&Cx?line(own,Cx.Y,false,1.7):''}${ownF&&Cx?line(ownF,Cx.Y,'1.5 3',1.6):''}${ownT&&Cx?line(ownT,Cx.Y,'1 4',1):''}${yl&&Yx?line(yl,Yx.Y,false,1.4):''}`;
   if(!M.length)notes.push('');
   return `<div class="mini cmp"><div class="row between"><span>금 · M2 · 비트코인 비교</span><small class="muted">${md(start)}~${abs?'':' (시작=100)'}</small></div>
