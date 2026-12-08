@@ -513,7 +513,7 @@ function cleanDB(d){
     body:(Array.isArray(d.body)?d.body:[]).filter(b=>/^\d{4}-\d\d-\d\d$/.test(b?.date)&&num(b.kg)>0).map(b=>({date:b.date,kg:num(b.kg)}))};
 }
 const FORMS={
-  hold:{list:'holds',title:'보유 자산',f:[['name','자산 이름','text',1],['kind','종류','select',0,()=>KINDS],['cost','투자 원금 (원)','number'],['value','현재 평가금액 (원)','number',1],['memo','메모','area']]},
+  hold:{list:'holds',title:'보유 자산',f:[['name','자산 이름','text',1],['kind','종류','select',0,()=>KINDS],['cost','투자 원금 (원)','number'],['value','현재 평가금액 (원)','number',1],['inc','받은 분배금·실현수익 (원)','number'],['memo','메모','area']]},
   trade:{list:'trades',title:'투자 일지',f:[['date','날짜','date',1],['act','구분','select',0,()=>ACTS],['name','종목·자산','text'],['amount','금액 (원)','number'],['memo','이유·메모','area']]},
   study:{list:'studies',title:'영어 학습',f:[['date','날짜','date',1],['skill','영역','select',0,()=>SKILLS],['min','학습 시간 (분)','number',1],['memo','교재·내용','area']]},
   word:{list:'words',title:'단어·표현',f:[['word','단어·표현','text',1],['mean','뜻·예문','area']]},
@@ -1772,7 +1772,7 @@ function trend(){
   return `<svg class="trend" viewBox="0 0 320 90" role="img" aria-label="평가금액 추이"><polyline points="${pts.map(p=>p.join()).join(' ')}"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4"><title>${s[i].date} ${won(s[i].value)}</title></circle>`).join('')}</svg>
     <div class="row between muted"><span>${md(s[0].date)} ${won(s[0].value)}</span><span>${md(s.at(-1).date)} ${won(s.at(-1).value)}</span></div>`;
 }
-const invSum=()=>{const value=sum(db.holds,'value'),cost=sum(db.holds,'cost'),known=db.holds.filter(h=>h.cost>0),base=sum(known,'cost'),gain=sum(known,'value')-base;return {value,cost,gain,rate:base?gain/base*100:null}};
+const invSum=()=>{const value=sum(db.holds,'value'),cost=sum(db.holds,'cost'),known=db.holds.filter(h=>h.cost>0),base=sum(known,'cost'),un=sum(known,'value')-base,inc=sum(db.holds,'inc'),gain=un+inc;return {value,cost,gain,un,inc,rate:base?gain/base*100:null}};
 const gainText=s=>s.rate===null?'원금 미입력':`<span class="${s.gain>0?'up':s.gain<0?'down':''}">${db.settings.hideMoney?'':(s.gain>0?'+':'')+won(s.gain)+' '}(${s.rate>0?'+':''}${s.rate.toFixed(1)}%)</span>`;
 function renderInvest(){
   const v=$('#v-invest');
@@ -1788,8 +1788,8 @@ function renderInvest0(){
   const s=invSum(),kinds=KINDS.map(([k])=>[k,sum(db.holds.filter(h=>h.kind===k),'value')]).filter(k=>k[1]>0).sort((a,b)=>b[1]-a[1]);
   $('#v-invest').innerHTML=`
   <div class="card"><div class="row between head"><h2>총 평가금액</h2><button data-hide aria-pressed="${db.settings.hideMoney}">${db.settings.hideMoney?'금액 보기':'금액 가리기'}</button></div>
-    <p class="big">${money(s.value)}</p><p>원금 ${money(s.cost)} · 손익 ${gainText(s)}</p>${trend()}</div>
-  <div class="card">${head('보유 자산','hold')}${listing('hold',[...db.holds].sort((a,b)=>b.value-a.value),h=>line('hold',h.id,esc(h.name),h.kind,`${money(h.value)}${h.cost?`<small class="${h.value>h.cost?'up':h.value<h.cost?'down':''}">${h.value>h.cost?'+':''}${((h.value-h.cost)/h.cost*100).toFixed(1)}%</small>`:''}`),'보유 자산을 추가하고, 평가금액이 바뀌면 눌러서 고치세요. 시세는 자동으로 가져오지 않습니다.')}
+    <p class="big">${money(s.value)}</p><p>원금 ${money(s.cost)} · 손익 ${gainText(s)}</p>${s.inc?`<p class="muted">평가손익 ${db.settings.hideMoney?'•••••원':(s.un>0?'+':'')+won(s.un)} · 분배금·실현수익 ${db.settings.hideMoney?'•••••원':'+'+won(s.inc)}</p>`:''}${trend()}</div>
+  <div class="card">${head('보유 자산','hold')}${listing('hold',[...db.holds].sort((a,b)=>b.value-a.value),h=>line('hold',h.id,esc(h.name),h.kind,`${h.inc&&!h.value?`<span class="up">+${db.settings.hideMoney?'•••••원':won(h.inc)}</span>`:money(h.value)}${h.cost?`<small class="${h.value>h.cost?'up':h.value<h.cost?'down':''}">${h.value>h.cost?'+':''}${((h.value-h.cost)/h.cost*100).toFixed(1)}%</small>`:''}`),'보유 자산을 추가하고, 평가금액이 바뀌면 눌러서 고치세요. 시세는 자동으로 가져오지 않습니다.')}
     ${kinds.length?`<h3>자산 구성</h3>${kinds.map(([k,v])=>progress(k,Math.round(v/s.value*100),100,x=>x+'%').replace(/ \/ 100%/,'')).join('')}`:''}</div>
   <div class="card">${head('투자 일지','trade')}${listing('trade',newest(db.trades),t=>line('trade',t.id,`${t.act} ${esc(t.name)}`,`${md(t.date)} ${esc(t.memo)}`,t.amount?money(t.amount):''),'사고판 이유를 적어 두면 나중에 판단을 돌아볼 수 있습니다.')}</div>`;
 }
