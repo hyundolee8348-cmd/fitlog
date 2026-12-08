@@ -2052,7 +2052,7 @@ document.addEventListener('click',e=>{
   else if(e.target.closest('[data-ma-close]'))$('#maDlg').close();
 });
 document.addEventListener('change',e=>{
-  const cm={cmpR:'r',cmpU:'u',cmpLS:'ls',cmpRS:'rs'}[e.target.id];
+  const cm={cmpR:'r',cmpU:'u',cmpLS:'ls',cmpRS:'rs',cmpM:'m',cmpB:'b'}[e.target.id];
   if(cm){cmpS[cm]=e.target.value;try{localStorage.setItem(CMP_KEY,JSON.stringify(cmpS))}catch(_){}const y=scrollY;renderInvest();scrollTo(0,y);return}
   if(e.target.id!=='miniSel')return;
   miniR=e.target.value;try{localStorage.setItem(MINI_KEY,miniR)}catch(_){}
@@ -2388,7 +2388,7 @@ function miniHist(k){
     ${ma?`<div class="mfoot muted"><span class="mal">${MAC.map(([n,c])=>`<span><u style="background:${c}"></u>${n}`+'</span>').join('')}일</span>${cline}</div>`:''}</button>`;
 }
 const CMP_R=[['3m','3개월'],['12m','1년'],['36m','3년'],['60m','5년'],['120m','10년'],['240m','20년'],['360m','30년'],['1950','1950년~']],CMP_KEY='fitlog.cmp';
-let cmpS=(()=>{const d={r:'60m',u:'idx',ls:'log',rs:'lin'};try{const j=JSON.parse(localStorage.getItem(CMP_KEY)||'{}');if(CMP_R.some(x=>x[0]===j.r))d.r=j.r;if(['idx','abs'].includes(j.u))d.u=j.u;if(['log','lin'].includes(j.ls))d.ls=j.ls;if(['log','lin'].includes(j.rs))d.rs=j.rs}catch(e){}return d})();
+let cmpS=(()=>{const d={r:'60m',u:'idx',ls:'log',rs:'lin',m:'same',b:'left'};try{const j=JSON.parse(localStorage.getItem(CMP_KEY)||'{}');if(CMP_R.some(x=>x[0]===j.r))d.r=j.r;if(['idx','abs'].includes(j.u))d.u=j.u;if(['log','lin'].includes(j.ls))d.ls=j.ls;if(['log','lin'].includes(j.rs))d.rs=j.rs;if(['same','zero','fit'].includes(j.m))d.m=j.m;if(['left','own'].includes(j.b))d.b=j.b}catch(e){}return d})();
 function cmpHTML(){
   const goldNew=histSeries('gold'),goldOld=(histData?.gold_old||[]).filter(r=>!goldNew.length||r[0]<goldNew[0][0]);
   const G=[...goldOld,...goldNew],M=histSeries('m2'),B=histSeries('btc');
@@ -2408,17 +2408,21 @@ function cmpHTML(){
       else left.push({k:'btc',n:'비트코인',c:'#8b55d6',p:idxOf(B)});
     }
   }
-  left=left.filter(x=>x.p.length>2);
   const mp=M.length>1?M.filter(x=>x[0]>=start):[];
-  const right=mp.length>2?{k:'m2',n:'M2',c:'#1a9bd7',p:mp}:null;
-  if(!left.length&&!right)return '';
+  const same=!abs&&cmpS.m==='same'&&mp.length>2;
+  if(same){const g=left[0],gi=g.p.findLast(x=>x[0]<=mp[0][0])||g.p[0];left.push({k:'m2',n:'M2',c:'#1a9bd7',p:mp.map(x=>[x[0],x[1]/mp[0][1]*gi[1]]),dash:1,late:mp[0][0]>start?mp[0][0]:''});if(mp[0][0]>start)notes.push('M2 '+mp[0][0].slice(0,4)+'년')}
+  let own=null;
+  if(cmpS.b==='own'&&B.length>1){left=left.filter(x=>x.k!=='btc');const op=B.filter(x=>x[0]>=start);if(op.length>2)own={k:'btc',n:'비트코인',c:'#8b55d6',p:op}}
+  left=left.filter(x=>x.p.length>2);
+  const right=!same&&mp.length>2?{k:'m2',n:'M2',c:'#1a9bd7',p:mp}:null;
+  if(!left.length&&!right&&!own)return '';
   const W=340,H=170,t0=Date.parse(start),t1=Date.parse(lastD),X=d=>4+(Date.parse(d)-t0)/(t1-t0||1)*(W-8);
   // 축 만들기: 값 범위 + 눈금 방식(로그/선형) → 위치 함수와 눈금
-  const axis=(vals,log,pin)=>{
+  const axis=(vals,log,pin,zero)=>{
     let v=vals.filter(x=>x>0);if(pin)v=[...v,pin];
     if(!v.length)return null;
-    let mn=Math.min(...v),mx=Math.max(...v);
-    const F=log?Math.log:(x=>x),pad=((F(mx)-F(mn))||1)*.08;
+    let mn=Math.min(...v),mx=Math.max(...v);if(zero&&!log)mn=0;
+    const F=log?Math.log:(x=>x),pad=((F(mx)-F(mn))||1)*(zero&&!log?.04:.08);
     const lo=F(mn)-pad,hi=F(mx)+pad,Y=x=>8+(hi-F(x))/(hi-lo)*(H-16),inR=x=>F(x)>lo&&F(x)<hi;
     let t=[];
     if(log){
@@ -2426,7 +2430,8 @@ function cmpHTML(){
       for(let e=-2;e<=9;e++)for(const m of (wide?[1]:[1,2,5]))t.push(m*10**e);
       t=t.filter(inR);while(t.length>6)t=t.filter((_,i)=>i%2===0);
     }
-    if(!log||t.length<3){t=[];
+    if(log&&t.length<3){t=[];for(let k=0;k<=4;k++){const v=Math.exp(Math.log(mn)+(Math.log(mx)-Math.log(mn))*k/4),e=Math.pow(10,Math.floor(Math.log10(v))-2);t.push(Math.round(v/e)*e)}}
+    else if(!log){t=[];
       const raw=(mx-mn)/4||1,e=Math.pow(10,Math.floor(Math.log10(raw)));
       const st=[1,2,2.5,5,10].map(m=>m*e).find(x=>x>=raw)||raw*2;
       for(let x=Math.ceil(mn/st)*st;x<=mx+1e-9;x+=st)t.push(+x.toPrecision(12));
@@ -2436,27 +2441,29 @@ function cmpHTML(){
     return {Y,t};
   };
   const lv=left.flatMap(x=>x.p.map(r=>r[1])),A=left.length?axis(lv,cmpS.ls==='log',abs?0:100):null;
-  const Bx=right?axis(right.p.map(r=>r[1]),cmpS.rs==='log',0):null;
+  const Cx=own?axis(own.p.map(r=>r[1]),cmpS.ls==='log'):null,zr=!abs&&cmpS.m==='zero',Bx=right?axis(right.p.map(r=>r[1]),cmpS.rs==='log'&&!zr,0,zr):null;
   const fmtN=v=>v>=1000?Math.round(v).toLocaleString('ko-KR'):String(+v.toFixed(v<10?2:1));
   const fmtL=v=>(abs?'$':'')+fmtN(v),fmtR=v=>'$'+(+(v/1000).toFixed(1))+'T';
   const line=(x,Y,dash,w)=>`<polyline points="${thin(x.p,400).map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ')}" fill="none" stroke="${x.c}" stroke-width="${w}" stroke-linejoin="round"${dash?' stroke-dasharray="5 3"':''}/>`;
   const top=(Y,v)=>((Y(v)/H)*100).toFixed(2)+'%';
   const grid=A?A.t.map(v=>`<line x1="0" x2="${W}" y1="${A.Y(v)}" y2="${A.Y(v)}" stroke="var(--muted)" stroke-opacity=".22" stroke-width=".7"/>`).join('')+(abs?'':`<line x1="0" x2="${W}" y1="${A.Y(100)}" y2="${A.Y(100)}" stroke="var(--muted)" stroke-opacity=".7" stroke-dasharray="3 3" stroke-width=".8"/>`):'';
   const sel=(id,label,opts,cur)=>`<label>${label}<select id="${id}">${opts.map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`).join('')}</select></label>`;
-  const ctl=`<div class="cmpctl">${sel('cmpR','기간',CMP_R,cmpS.r)}${sel('cmpU','왼쪽 단위',[['idx','지수(시작=100)'],['abs','실제 가격($)']],cmpS.u)}${sel('cmpLS','왼쪽 눈금',[['log','로그'],['lin','선형']],cmpS.ls)}${sel('cmpRS','오른쪽(M2) 눈금',[['lin','선형'],['log','로그']],cmpS.rs)}</div>`;
+  const ctl=`<div class="cmpctl">${sel('cmpR','기간',CMP_R,cmpS.r)}${sel('cmpU','왼쪽 단위',[['idx','지수(시작=100)'],['abs','실제 가격($)']],cmpS.u)}${sel('cmpLS','왼쪽 눈금',[['log','로그'],['lin','선형']],cmpS.ls)}${sel('cmpB','비트코인 표시',[['left','왼쪽 눈금과 함께'],['own','보조축 따로']],cmpS.b)}${abs?'':sel('cmpM','M2 표시',[['same','같은 지수 눈금'],['zero','오른쪽 눈금 0부터'],['fit','오른쪽 눈금 구간 맞춤']],cmpS.m)}${(abs||cmpS.m!=='same')?sel('cmpRS','오른쪽(M2) 눈금',cmpS.m==='zero'&&!abs?[['lin','선형']]:[['lin','선형'],['log','로그']],cmpS.m==='zero'&&!abs?'lin':cmpS.rs):''}</div>`;
   const md=d=>d.slice(0,4)+'.'+ +d.slice(5,7)+'.'+ +d.slice(8);
-  const leg=[...left.map(x=>{const a=x.p[0][1],b=x.p.at(-1)[1],v=(b/a-1)*100;return `<span><u style="background:${x.c}"></u>${x.n}${x.late?' ('+x.late.slice(0,4)+'~)':''} ${abs?`<b>${fmtL(b)}</b>`:`<span class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1)}%</span>`}</span>`}),
+  const leg=[...[...left,...(own?[own]:[])].map(x=>{const a=x.p[0][1],b=x.p.at(-1)[1],v=(b/a-1)*100;return `<span><u style="background:${x.c}"></u>${x.n}${x.late?' ('+x.late.slice(0,4)+'~)':''} ${abs?`<b>${fmtL(b)}</b>`:`<span class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1)}%</span>`}</span>`}),
     ...(right?[`<span><u style="background:${right.c}"></u>M2 ${abs?`<b>${fmtR(right.p.at(-1)[1])}</b>`:`<span class="${right.p.at(-1)[1]>=right.p[0][1]?'up':'down'}">${((right.p.at(-1)[1]/right.p[0][1]-1)*100>0?'+':'')}${((right.p.at(-1)[1]/right.p[0][1]-1)*100).toFixed(1)}%</span>`}</span>`]:[])].join('');
   const nL=left.length&&A?`<div class="cmpax l">${A.t.map(v=>`<span style="top:${top(A.Y,v)}">${fmtL(v)}</span>`).join('')}</div>`:'<div></div>';
+  const nC=own&&Cx?`<div class="cmpax r">${Cx.t.map(v=>`<span style="top:${top(Cx.Y,v)};color:${own.c}">$${fmtN(v)}</span>`).join('')}</div>`:'';
+  const cols='44px 1fr'+(right&&Bx?' 38px':'')+(nC?' 50px':'')+(!(right&&Bx)&&!nC?' 38px':'');
   const nR=right&&Bx?`<div class="cmpax r">${Bx.t.map(v=>`<span style="top:${top(Bx.Y,v)}">${fmtR(v)}</span>`).join('')}</div>`:'<div></div>';
-  const svg=`${grid}${A?left.map(x=>line(x,A.Y,false,1.7)).join(''):''}${right&&Bx?line(right,Bx.Y,true,2.2):''}`;
+  const svg=`${grid}${A?left.map(x=>line(x,A.Y,!!x.dash,x.dash?2.2:1.7)).join(''):''}${right&&Bx?line(right,Bx.Y,true,2.2):''}${own&&Cx?line(own,Cx.Y,false,1.7):''}`;
   if(!M.length)notes.push('');
   return `<div class="mini cmp"><div class="row between"><span>금 · M2 · 비트코인 비교</span><small class="muted">${md(start)}~${abs?'':' (시작=100)'}</small></div>
     ${ctl}
-    <div class="cmpwrap">${nL}<div class="mc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg></div>${nR}</div>
-    <div class="cmpt muted"><span>왼쪽: ${abs?'금·비트코인 가격':'금·비트코인 지수'} (${cmpS.ls==='log'?'로그':'선형'})</span><span>${right?'오른쪽: M2 ('+(cmpS.rs==='log'?'로그':'선형')+')':''}</span></div>
+    <div class="cmpwrap" style="grid-template-columns:${cols}">${nL}<div class="mc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg></div>${right&&Bx?nR:''}${nC}${!(right&&Bx)&&!nC?'<div></div>':''}</div>
+    <div class="cmpt muted"><span>왼쪽: ${abs?'금·비트코인 가격':'금·비트코인 지수'} (${cmpS.ls==='log'?'로그':'선형'})</span><span>${[right?'오른쪽: M2 ('+(cmpS.rs==='log'?'로그':'선형')+')':'',own?'보조: 비트코인':''].filter(Boolean).join(' · ')}</span></div>
     <div class="mal cmpl muted">${leg}</div>
-    <p class="muted cmpn">${abs?'왼쪽 눈금은 달러 가격이에요.':'시작일을 100으로 맞춰 얼마나 올랐는지 비교해요.'} M2는 미국 통화량(월간, 점선)이고 오른쪽 눈금에 따로 맞춰 그려요.${!abs&&left.some(x=>x.late)?` ${notes.filter(Boolean).join(', ')}부터 데이터가 있어, 그 시점의 금 지수에서 이어 그렸어요.`:''}${start<'2000-09'?' 2000년 이전 금은 월간 값이에요.':''}${M.length?'':' M2 데이터는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.'}</p></div>`;
+    <p class="muted cmpn">${abs?'왼쪽 눈금은 달러 가격이에요.':'시작일을 100으로 맞춰 얼마나 올랐는지 비교해요.'} M2는 미국 통화량(월간, 점선)이고 ${same?'같은 지수 눈금에 그려요.':'오른쪽 눈금에 따로 맞춰 그려요.'}${!abs&&left.some(x=>x.late)?` ${notes.filter(Boolean).join(', ')}부터 데이터가 있어, 그 시점의 금 지수에서 이어 그렸어요.`:''}${start<'2000-09'?' 2000년 이전 금은 월간 값이에요.':''}${M.length?'':' M2 데이터는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.'}</p></div>`;
 }
 function minisHTML(){
   const h=HIST.map(x=>miniHist(x[0])).join('');
