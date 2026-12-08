@@ -207,6 +207,8 @@ def history(out):
     for name, load in SOURCES.items():
         have = dict(old.get(name, []))
         since = date.fromisoformat(max(have)) - timedelta(days=10) if have else START[name]
+        if name == 'm2' and have and min(have) > '1991':  # 최근 값만 있으면 전체 기간을 다시 받는다
+            since = START[name]
         try:
             print(f'{name} 과거 데이터 받는 중...'); have.update(limited(load, since, 150))
         except Exception as e:
