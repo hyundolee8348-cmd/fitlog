@@ -272,6 +272,7 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .strip button.dr,.strip .dr.wtt{display:grid!important;grid-template-columns:46px repeat(4,minmax(0,1fr));gap:2px;align-items:center;padding:8px 4px}.strip .dv{text-align:right;font-weight:700;font-size:14px;white-space:nowrap;padding-right:4px}.strip .dv small{display:inline;font-weight:500;font-size:10px;color:var(--muted);margin-left:1px}.strip button.today .dv small{color:inherit;opacity:.8}.wth{display:grid;grid-template-columns:46px repeat(4,minmax(0,1fr));gap:2px;padding:0 4px 4px}.wth span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted)}.wth em{font-style:normal}.wth .xi,.wth svg{width:20px;height:20px}.strip .wtt{margin-top:4px;border-top:1px solid var(--line);border-radius:0;background:none}.strip .wtt .dd b{font-size:14px}.strip .wtt .dv{font-size:15px}.strip .wtt i{font-style:normal;color:var(--muted);font-weight:400}
 .evc{padding:14px 16px}.evc h2{margin:0}.evc .row button{min-height:34px;padding:6px 10px;font-size:13px}.evd{margin:12px 0 2px;font-size:12px;font-weight:700;color:var(--muted)}.evr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--soft);border:0;border-radius:12px;padding:9px 12px;margin-top:4px;min-height:44px;font:inherit;color:var(--text)}.evt{flex:none;width:44px;font-size:13px;font-weight:700;color:var(--muted)}.evn{flex:1;min-width:0;font-size:15px;font-weight:600}.evn small{display:block;font-weight:400;font-size:12px;color:var(--muted)}.evs{flex:none;font-size:11px;color:var(--muted)}.evmore{display:block;width:100%;margin-top:8px;background:none;border:0;font-size:13px;color:var(--muted);min-height:34px}
 .evg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:8px}.evg .h{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}.evg button.dc{min-height:62px;padding:3px 2px;border:0;border-radius:8px;background:var(--soft);display:flex;flex-direction:column;align-items:stretch;gap:2px;font:inherit;color:var(--text);text-align:left;min-width:0}.dc b{font-size:11px;font-weight:600;text-align:center;line-height:1.3}.dc i{font-style:normal;font-size:9px;line-height:1.3;border-radius:3px;padding:0 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--text);display:block}.dc u{text-decoration:none;font-size:9px;color:var(--muted);text-align:center}.dc.today b{background:var(--accent);color:var(--on);border-radius:99px;align-self:center;padding:0 6px}.dc.sel{outline:2px solid var(--accent);outline-offset:-1px}
+.dsun{color:#d9453c!important}.dsat{color:#3f7fe6!important}.today .dsun,.today .dsat,.cal .today i,.dc.today b{color:inherit!important}.evi{width:14px;height:14px;flex:none;vertical-align:middle}.dc .ics{display:flex;gap:2px;justify-content:center;align-items:center;min-height:14px}.dc .ics .evi{width:13px;height:13px}.evr.hol{background:none;padding-left:0;min-height:30px}.evt .evi{width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -949,14 +950,14 @@ function renderFit(){
   const strip=`<div class="wth"><span></span>${COLS.map(t=>`<span style="--c:var(--c-${t})">${ic(t)}<em>${TYPES[t]}</em></span>`).join('')}</div>`+['월','화','수','목','금','토','일'].map((d,i)=>{const x=new Date(mon0);x.setDate(x.getDate()+i);const key=ymd(x),rs=wk.filter(r=>r.date.startsWith(key));return `<button type="button" data-day="${key}" class="dr${key===ymd(new Date())?' today':''}${rs.length?'':' none'}" aria-label="${key} ${COLS.filter(t=>rs.some(r=>r.type===t)).map(t=>TYPES[t]).join(', ')||'기록 없음'}"><span class="dd"><small>${d}</small><b>${x.getDate()}</b></span>${COLS.map(t=>`<span class="dv">${cv(rs,t)}</span>`).join('')}</button>`}).join('')+`<div class="dr wtt"><span class="dd"><b>합계</b></span>${COLS.map(t=>`<span class="dv">${cv(wk,t)||'<i>0</i>'}</span>`).join('')}</div>`;
   const kcal=wk.reduce((a,r)=>a+r.kcal,0),days=new Set(wk.map(r=>r.date.slice(0,10))).size,g=db.settings.goals;
   const goal=(t,v,target,u,k)=>{const tg=TYPES[k]?'button':'div';return `<${tg}${tg==='button'?` type="button" data-new="${k}" aria-label="${t} 기록 추가"`:''} class="gc"><div class="gt">${ic(k||iconFor(t))}<span>${t}</span></div><div class="gv"><b>${v}</b>${target?` / ${comma(target)}${u}`:u} ${target?`<small>${Math.round(v/target*100)}%</small>`:''}</div><div class="bar"><i style="width:${target?Math.min(100,v/target*100):0}%"></i></div></${tg}>`};
-  const y=calMonth.getFullYear(),m=calMonth.getMonth(),first=(calMonth.getDay()+6)%7,last=new Date(y,m+1,0).getDate();
-  let cells=['월','화','수','목','금','토','일'].map(d=>`<div class="muted" style="min-height:0">${d}</div>`).join('')+'<div></div>'.repeat(first);
+  const y=calMonth.getFullYear(),m=calMonth.getMonth(),first=calMonth.getDay(),last=new Date(y,m+1,0).getDate();
+  let cells=['일','월','화','수','목','금','토'].map((d,i)=>`<div class="muted ${i===0?'dsun':i===6?'dsat':''}" style="min-height:0">${d}</div>`).join('')+'<div></div>'.repeat(first);
   const sumLine=(rs,lb)=>{const am=amtOf(rs);return `<div class="cws"><span>${lb}</span><span class="cwv">${am.length?am.map(([t,v])=>`<em style="color:var(--c-${t})">${SHORT[t]} <b>${v}</b></em>`).join(''):'<i>기록 없음</i>'}</span></div>`};
   const mrs=[];let wrs=[],ws=1;
   for(let d=1;d<=last;d++){
     const key=`${y}-${pad(m+1)}-${pad(d)}`,rs=db.records.filter(r=>r.date.startsWith(key)),types=[...new Set(rs.map(r=>r.type))];
     wrs.push(...rs);mrs.push(...rs);
-    cells+=`<button data-day="${key}" class="${key===ymd(new Date())?'today':''}" aria-label="${key} ${types.map(t=>TYPES[t]).join(', ')||'기록 없음'}">${d}<span class="dots">${types.map(t=>`<b style="color:var(--c-${t});font-size:11px">${SHORT[t]}</b>`).join('')}</span></button>`;
+    cells+=`<button data-day="${key}" class="${key===ymd(new Date())?'today':''}" aria-label="${key} ${types.map(t=>TYPES[t]).join(', ')||'기록 없음'}"><span class="${dayCls(key)}">${d}</span><span class="dots">${types.map(t=>`<b style="color:var(--c-${t});font-size:11px">${SHORT[t]}</b>`).join('')}</span></button>`;
     if((first+d)%7===0||d===last){cells+=sumLine(wrs,`${m+1}/${ws}~${m+1}/${d} 주간`);wrs=[];ws=d+1}
   }
   const monthSum=sumLine(mrs,`${m+1}월 총`).replace('class="cws"','class="cws cwm"');
@@ -2633,9 +2634,9 @@ function calHTML(){
   const fit=new Set(db.records.map(r=>r.date.slice(0,10))),eng=new Set([...db.studies.map(x=>x.date),...(db.edays||[])]),cert=new Set([...db.clogs.map(x=>x.date),...(db.qdays||[])]);
   let cells='';for(let i=0;i<first;i++)cells+='<span></span>';
   for(let d=1;d<=n;d++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-    cells+=`<span class="cd${k===t?' today':''}"><i>${d}</i><em>${fit.has(k)?'<u style="background:#2e9e52"></u>':''}${eng.has(k)?'<u style="background:#1f7ae0"></u>':''}${cert.has(k)?'<u style="background:#8b55d6"></u>':''}</em></span>`}
+    cells+=`<span class="cd${k===t?' today':''}"><i class="${dayCls(k)}">${d}</i><em>${fit.has(k)?'<u style="background:#2e9e52"></u>':''}${eng.has(k)?'<u style="background:#1f7ae0"></u>':''}${cert.has(k)?'<u style="background:#8b55d6"></u>':''}</em></span>`}
   return `<div class="row between"><button data-cal="-1" aria-label="이전 달">‹</button><h3 style="margin:0">${y}년 ${m+1}월</h3><button data-cal="1" aria-label="다음 달">›</button></div>
-  <div class="cal">${['일','월','화','수','목','금','토'].map(x=>`<b>${x}</b>`).join('')}${cells}</div>
+  <div class="cal">${['일','월','화','수','목','금','토'].map((x,i)=>`<b class="${i===0?'dsun':i===6?'dsat':''}">${x}</b>`).join('')}${cells}</div>
   <p class="calkey">${[['#2e9e52','운동',fit],['#1f7ae0','영어',eng],['#8b55d6','공부',cert]].map(([c,n,set])=>{const k=streakOf(set);return `<span><u style="background:${c}"></u>${n} ${k?`<b>${k}일</b> 연속`:'<em>연속 없음</em>'}</span>`}).join('')}</p>`;
 }
 /* 주간 리포트·연속 기록·백업 알림 */
@@ -2690,24 +2691,31 @@ function wxDraw(){const el=$('#wx');if(el&&current==='home')el.outerHTML=wxHTML(
 let evMon=(()=>{const d=new Date();d.setDate(1);d.setHours(0,0,0,0);return d})(),evSel=null;
 const DOWK='일월화수목금토',G_LAST='fitlog.gsync';
 const evTimeOf=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const HOL={'2026-01-01':'신정','2026-02-16':'설날 연휴','2026-02-17':'설날','2026-02-18':'설날 연휴','2026-03-01':'삼일절','2026-03-02':'대체공휴일(삼일절)','2026-05-01':'노동절','2026-05-05':'어린이날','2026-05-24':'부처님오신날','2026-05-25':'대체공휴일(부처님오신날)','2026-06-03':'지방선거','2026-06-06':'현충일','2026-07-17':'제헌절','2026-08-15':'광복절','2026-08-17':'대체공휴일(광복절)','2026-09-24':'추석 연휴','2026-09-25':'추석','2026-09-26':'추석 연휴','2026-10-03':'개천절','2026-10-05':'대체공휴일(개천절)','2026-10-09':'한글날','2026-12-25':'성탄절',
+'2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체공휴일(설날)','2027-03-01':'삼일절','2027-05-01':'노동절','2027-05-03':'대체공휴일(노동절)','2027-05-05':'어린이날','2027-05-13':'부처님오신날','2027-06-06':'현충일','2027-07-17':'제헌절','2027-07-19':'대체공휴일(제헌절)','2027-08-15':'광복절','2027-08-16':'대체공휴일(광복절)','2027-09-14':'추석 연휴','2027-09-15':'추석','2027-09-16':'추석 연휴','2027-10-03':'개천절','2027-10-04':'대체공휴일(개천절)','2027-10-09':'한글날','2027-10-11':'대체공휴일(한글날)','2027-12-25':'성탄절','2027-12-27':'대체공휴일(성탄절)'};
+const dayCls=k=>{const w=new Date(k+'T00:00').getDay();return HOL[k]||w===0?'dsun':w===6?'dsat':''};
+const SVGI=(d,c)=>`<svg class="evi" viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BED_I=c=>SVGI('<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/>',c),FLAG_I=c=>SVGI('<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',c);
+const isStay=e=>/호텔|숙박|숙소|리조트|펜션|모텔|게스트하우스|에어비앤비|호스텔|민박|hotel|stay at|stay in|^stay\b|resort|hostel|airbnb|\binn\b|lodg|motel|ibis|marriott|hilton|hyatt/i.test(e.title||'');
 const evCol=e=>e.src==='google'?'#1f7ae0':e.src==='ics'?'#2e9e52':'#c0793a';
 const evSort=(a,b)=>(a.time||'').localeCompare(b.time||'');
 const gLastTxt=()=>{try{const t=+localStorage.getItem(G_LAST);if(!t)return '';const d=new Date(t);return `구글 동기화 ${+d.getMonth()+1}/${d.getDate()} ${evTimeOf(d)}`}catch(_){return ''}};
 function evHTML(){
-  const sel=evSel||today(),y=evMon.getFullYear(),m=evMon.getMonth(),first=(evMon.getDay()+6)%7,last=new Date(y,m+1,0).getDate();
-  const by={};for(const e of db.events)(by[e.date]=by[e.date]||[]).push(e);
-  let cells=['월','화','수','목','금','토','일'].map(d=>`<div class="h">${d}</div>`).join('')+'<div></div>'.repeat(first);
+  const sel=evSel||today(),y=evMon.getFullYear(),m=evMon.getMonth(),first=evMon.getDay(),last=new Date(y,m+1,0).getDate();
+  const by={};for(const e of db.events){if(e.src==='google'&&/휴일|holiday/i.test(e.memo||''))continue;(by[e.date]=by[e.date]||[]).push(e)}
+  let cells=['일','월','화','수','목','금','토'].map((d,i)=>`<div class="h${i===0?' dsun':i===6?' dsat':''}">${d}</div>`).join('')+'<div></div>'.repeat(first);
   for(let d=1;d<=last;d++){
-    const key=`${y}-${pad(m+1)}-${pad(d)}`,es=(by[key]||[]).sort(evSort);
-    cells+=`<button type="button" class="dc${key===today()?' today':''}${key===sel?' sel':''}" data-evsel="${key}" aria-label="${m+1}월 ${d}일 일정 ${es.length}개"><b>${d}</b>${es.slice(0,2).map(e=>`<i style="--c:${evCol(e)}">${esc(e.title)}</i>`).join('')}${es.length>2?`<u>+${es.length-2}</u>`:''}</button>`;
+    const key=`${y}-${pad(m+1)}-${pad(d)}`,es=(by[key]||[]).sort(evSort),stay=es.some(isStay),txt=es.filter(e=>!isStay(e)),hol=HOL[key];
+    cells+=`<button type="button" class="dc${key===today()?' today':''}${key===sel?' sel':''}" data-evsel="${key}" aria-label="${m+1}월 ${d}일${hol?' '+hol:''} 일정 ${es.length}개"><b class="${dayCls(key)}">${d}</b>${hol||stay?`<span class="ics">${hol?FLAG_I('#d0342c'):''}${stay?BED_I('#7a5cc9'):''}</span>`:''}${txt.slice(0,2).map(e=>`<i style="--c:${evCol(e)}">${esc(e.title)}</i>`).join('')}${txt.length>2?`<u>+${txt.length-2}</u>`:''}</button>`;
   }
   const list=(by[sel]||[]).sort(evSort);
-  const rows=list.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evt">${e.time||'종일'}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span>${e.src!=='me'?`<span class="evs">${e.src==='google'?'구글':'가져옴'}</span>`:''}</button>`).join('');
+  const holRow=HOL[sel]?`<div class="evr hol">${FLAG_I('#d0342c')}<span class="evn" style="color:#d0342c">${HOL[sel]}</span></div>`:'';
+  const rows=holRow+list.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span>${e.src!=='me'?`<span class="evs">${e.src==='google'?'구글':'가져옴'}</span>`:''}</button>`).join('');
   const ext=db.events.some(e=>e.src!=='me'),gl=gLastTxt();
   return `<div class="card evc"><div class="row between"><h2>${ic('cal')}일정</h2><span class="row"><button type="button" data-add="event" data-date="${sel}">추가</button><button type="button" data-evimp>가져오기</button><button type="button" data-evg>구글</button></span></div>
   <div class="row between" style="margin-top:10px"><button type="button" data-evm="-1" aria-label="이전 달">‹</button><b style="font-size:16px">${y}년 ${m+1}월</b><button type="button" data-evm="1" aria-label="다음 달">›</button></div>
   <div class="evg">${cells}</div>
-  <div class="evd">${+sel.slice(5,7)}/${+sel.slice(8)} (${DOWK[new Date(sel+'T00:00').getDay()]})${sel===today()?' · 오늘':''}</div>
+  <div class="evd ${dayCls(sel)}">${+sel.slice(5,7)}/${+sel.slice(8)} (${DOWK[new Date(sel+'T00:00').getDay()]})${sel===today()?' · 오늘':''}</div>
   ${rows||`<p class="muted" style="margin:6px 0 0;font-size:13px">이 날은 일정이 없어요.</p>`}
   <div class="row between" style="margin-top:10px">${ext?`<button type="button" class="evmore" style="width:auto;margin:0" data-evclear>가져온 일정 지우기</button>`:'<span></span>'}<small class="muted">${gl}</small></div>
   <input type="file" id="icsIn" accept=".ics,text/calendar" hidden></div>`;
@@ -2790,7 +2798,7 @@ async function gSync(silent){
       c.requestAccessToken({prompt:''});
     });
     const api=async u=>{const r=await fetch('https://www.googleapis.com/calendar/v3/'+u,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status===403?'구글 캘린더 API가 꺼져 있거나 권한이 없어요.':'구글 응답 오류 '+r.status);return r.json()};
-    const cals=((await api('users/me/calendarList?minAccessRole=reader')).items||[]).filter(c=>c.selected!==false||c.primary);
+    const cals=((await api('users/me/calendarList?minAccessRole=reader')).items||[]).filter(c=>(c.selected!==false||c.primary)&&!/#holiday@|#contacts@/.test(c.id)&&!/휴일|holiday/i.test(c.summaryOverride||c.summary||''));
     const a=new Date();a.setDate(a.getDate()-7);const b=new Date();b.setDate(b.getDate()+120);
     const out=[];
     for(const c of cals){
