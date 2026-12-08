@@ -1,11 +1,11 @@
 """시장 지표를 받아 market.json을 만든다. 일부가 실패하면 직전 게시 값을 유지한다."""
-import csv, io, json, os, sys, urllib.request
+import csv, io, json, os, re, sys, urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 SINCE = date.today() - timedelta(days=30)
 
-def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'fitlog-market/1.0'})
+def get(url, ua='fitlog-market/1.0'):
+    req = urllib.request.Request(url, headers={'User-Agent': ua})
     with urllib.request.urlopen(req, timeout=40) as r:
         return r.read().decode('utf-8-sig')
 
@@ -104,18 +104,27 @@ def sp500(since=SINCE):
         f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
+BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+
 def m2(since=date.today() - timedelta(days=150)):
-    """미국 M2 통화량(FRED M2SL, 월간, 10억 달러). 키 없이 공개 CSV로 받고, 실패하면 키가 있을 때 API를 쓴다."""
-    try:
-        rows = list(csv.reader(io.StringIO(get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL'))))[1:]
-        out = [(r[0], float(r[1])) for r in rows if len(r) > 1 and r[1] not in ('', '.') and r[0] >= str(since)]
-        if out:
-            return out
-    except Exception as e:
-        print('M2 공개 CSV 실패:', e)
+    """미국 M2 통화량(FRED M2SL, 월간, 10억 달러). 키 없이 공개 파일 두 가지를 차례로 시도하고, 마지막에 키가 있으면 API를 쓴다."""
+    def csv_rows():
+        rows = list(csv.reader(io.StringIO(get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL', BROWSER))))[1:]
+        return [(r[0], float(r[1])) for r in rows if len(r) > 1 and r[1] not in ('', '.')]
+    def txt_rows():
+        t = get('https://fred.stlouisfed.org/data/M2SL.txt', BROWSER)
+        return [(m.group(1), float(m.group(2))) for m in re.finditer(r'^(\d{4}-\d{2}-\d{2})\s+([\d.]+)\s*$', t, re.M)]
+    for f in (csv_rows, txt_rows):
+        try:
+            out = [x for x in f() if x[0] >= str(since)]
+            if out:
+                return out
+            print('M2 공개 파일에 값이 없음:', f.__name__)
+        except Exception as e:
+            print('M2 공개 파일 실패:', f.__name__, repr(e)[:200])
     key = os.environ.get('FRED_KEY', '').strip()
     if not key:
-        raise RuntimeError('M2: 공개 CSV 실패, FRED_KEY 없음')
+        raise RuntimeError('M2: 공개 파일 실패, FRED_KEY 없음')
     j = json.loads(get('https://api.stlouisfed.org/fred/series/observations?series_id=M2SL'
         f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
