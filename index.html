@@ -267,6 +267,7 @@ button.spread{display:block;width:100%;text-align:left;background:none;border:0;
 .strip{grid-template-columns:1fr!important;gap:4px!important;text-align:left!important}.strip button.dr{display:flex;align-items:center;gap:12px;width:100%;padding:8px 10px;border-radius:14px;text-align:left;min-height:46px}.strip .dd{flex:none;width:44px;text-align:center;line-height:1.2}.strip .dd small{font-size:12px}.strip .dd b{font-size:17px;font-weight:700}.strip .dw{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.strip .dw em{font-style:normal;display:flex;align-items:center;gap:5px;font-size:13px}.strip .dw em b{display:inline;margin-left:auto;font-size:14px;font-weight:700}.strip .dw em .xi,.strip .dw em svg{width:14px;height:14px;flex:none}.strip .dw i{font-style:normal;color:var(--muted);font-size:13px}.strip .dm{flex:none;font-size:12px;color:var(--muted)}.strip button.today .dw i,.strip button.today .dm{color:inherit;opacity:.8}.strip button.dr.none:not(.today){opacity:.7}
 .cal .cws{grid-column:1/-1;min-height:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 8px;border-radius:8px;background:none;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);text-align:left}.cws .cwv{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:flex-end}.cws em{font-style:normal}.cws em b{font-weight:700;color:var(--text)}.cws i{font-style:normal}
 .cws.cwm{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--soft);border:0;font-size:13px;color:var(--text);font-weight:600}
+.wsel{margin:0 0 10px;gap:8px}.wsel select{flex:1;min-width:0;text-align:center;font-weight:700;font-size:15px}.wsel button{min-width:44px}.wsel button:disabled{opacity:.35}
 </style>
 </head>
 <body>
@@ -920,6 +921,7 @@ $('#courses').onclick=e=>{
 };
 
 /* ---------- 홈 ---------- */
+let wkOff=0;
 let calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
 function streak(){
@@ -931,12 +933,12 @@ const summary=r=>r.type==='weight'?`${r.course?r.course+' · ':''}${r.exercises.
 const itemHTML=r=>`<button class="item" data-rec="${r.id}"><span class="tic">${ic(r.type)}<span class="badge">${TYPES[r.type]}</span></span><div>${esc(r.date.replace('T',' '))}<small>${esc(summary(r))}</small></div><span class="muted">${comma(r.kcal)}kcal</span></button>`;
 const sorted=()=>[...db.records].sort((a,b)=>b.date.localeCompare(a.date));
 function renderFit(){
-  const from=ymd(monday(new Date())),to=ymd(new Date(monday(new Date()).getTime()+6*864e5));
+  const mon0=monday(new Date());mon0.setDate(mon0.getDate()+wkOff*7);const from=ymd(mon0),to=ymd(new Date(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+6));
   const wk=db.records.filter(r=>r.date.slice(0,10)>=from&&r.date.slice(0,10)<=to);
   const of=t=>wk.filter(r=>r.type===t),kmOf=t=>of(t).reduce((a,r)=>a+r.km,0);
   const weekRows=Object.entries(TYPES).map(([t,v])=>{const n=of(t).length;return `<div class="wrow${n?'':' none'}" style="--c:var(--c-${t})">${ic(t)}<span>${v}</span><small>${n}회</small><b>${t==='weight'?comma(of(t).reduce((a,r)=>a+volume(r),0))+'<i>kg</i>':kmOf(t).toFixed(1)+'<i>km</i>'}</b></div>`}).join('');
   const amtOf=rs=>{const o=[];for(const t of Object.keys(TYPES)){const x=rs.filter(r=>r.type===t);if(!x.length)continue;o.push([t,t==='weight'?comma(Math.round(x.reduce((a,r)=>a+volume(r),0)))+'kg':(+x.reduce((a,r)=>a+r.km,0).toFixed(1))+'km'])}return o};
-  const strip=['월','화','수','목','금','토','일'].map((d,i)=>{const x=monday(new Date());x.setDate(x.getDate()+i);const key=ymd(x),rs=wk.filter(r=>r.date.startsWith(key)),am=amtOf(rs),mn=Math.round(rs.reduce((a,r)=>a+(r.sec||0),0)/60);return `<button type="button" data-day="${key}" class="dr${key===ymd(new Date())?' today':''}${am.length?'':' none'}" aria-label="${key} ${am.map(([t,v])=>TYPES[t]+' '+v).join(', ')||'기록 없음'}"><span class="dd"><small>${d}</small><b>${x.getDate()}</b></span><span class="dw">${am.length?am.map(([t,v])=>`<em style="--c:var(--c-${t})">${ic(t)}${TYPES[t]} <b>${v}</b></em>`).join(''):'<i>쉬는 날</i>'}</span>${mn?`<span class="dm">${mn}분</span>`:''}</button>`}).join('');
+  const strip=['월','화','수','목','금','토','일'].map((d,i)=>{const x=new Date(mon0);x.setDate(x.getDate()+i);const key=ymd(x),rs=wk.filter(r=>r.date.startsWith(key)),am=amtOf(rs),mn=Math.round(rs.reduce((a,r)=>a+(r.sec||0),0)/60);return `<button type="button" data-day="${key}" class="dr${key===ymd(new Date())?' today':''}${am.length?'':' none'}" aria-label="${key} ${am.map(([t,v])=>TYPES[t]+' '+v).join(', ')||'기록 없음'}"><span class="dd"><small>${d}</small><b>${x.getDate()}</b></span><span class="dw">${am.length?am.map(([t,v])=>`<em style="--c:var(--c-${t})">${ic(t)}${TYPES[t]} <b>${v}</b></em>`).join(''):'<i>쉬는 날</i>'}</span>${mn?`<span class="dm">${mn}분</span>`:''}</button>`}).join('');
   const kcal=wk.reduce((a,r)=>a+r.kcal,0),days=new Set(wk.map(r=>r.date.slice(0,10))).size,g=db.settings.goals;
   const goal=(t,v,target,u,k)=>{const tg=TYPES[k]?'button':'div';return `<${tg}${tg==='button'?` type="button" data-new="${k}" aria-label="${t} 기록 추가"`:''} class="gc"><div class="gt">${ic(k||iconFor(t))}<span>${t}</span></div><div class="gv"><b>${v}</b>${target?` / ${comma(target)}${u}`:u} ${target?`<small>${Math.round(v/target*100)}%</small>`:''}</div><div class="bar"><i style="width:${target?Math.min(100,v/target*100):0}%"></i></div></${tg}>`};
   const y=calMonth.getFullYear(),m=calMonth.getMonth(),first=(calMonth.getDay()+6)%7,last=new Date(y,m+1,0).getDate();
@@ -952,7 +954,7 @@ function renderFit(){
   const monthSum=sumLine(mrs,`${m+1}월 총`).replace('class="cws"','class="cws cwm"');
   $('#v-fit').innerHTML=`
   <div class="card"><div class="ghd"><h2>${ic('target')}주간 목표</h2><span class="gstreak">(운동일 <b>${days}${g.count?`/${g.count}`:''}일</b> · 연속 <b>${streak()}일</b> · <b>${comma(kcal)}${g.kcal?`/${comma(g.kcal)}`:''}</b>kcal)</span></div><div class="gg">${goal('러닝',+kmOf('run').toFixed(1),g.km,'km','run')}${goal('걷기',+kmOf('walk').toFixed(1),g.walkKm,'km','walk')}${goal('실내자전거',+kmOf('bike').toFixed(1),g.bikeKm,'km','bike')}${goal('웨이트',Math.round(of('weight').reduce((a,r)=>a+volume(r),0)),g.weightKg,'kg','weight')}</div></div>
-  <div class="card week"><h2>${ic('cal')}이번 주 <span class="muted">${+from.slice(5,7)}/${+from.slice(8)} ~ ${+to.slice(5,7)}/${+to.slice(8)}</span></h2>${!wk.length&&db.records.length?`<p class="muted">이번 주 기록이 없어 0으로 표시됩니다. 지난 기록은 통계와 내역에서 볼 수 있습니다.</p>`:''}<div class="strip">${strip}</div>${weekRows}
+  <div class="card week"><div class="row between wsel"><button type="button" data-wk="-1" aria-label="이전 주">‹</button><select id="wkSel" aria-label="주 선택">${Array.from({length:53},(_,i)=>{const o=-i,a=new Date(monday(new Date()));a.setDate(a.getDate()+o*7);const b=new Date(a);b.setDate(b.getDate()+6);return `<option value="${o}"${o===wkOff?' selected':''}>${o===0?'이번 주':o===-1?'지난주':''} ${a.getMonth()+1}/${a.getDate()}~${b.getMonth()+1}/${b.getDate()}</option>`}).join('')}</select><button type="button" data-wk="1" aria-label="다음 주"${wkOff>=0?' disabled':''}>›</button></div><div class="strip">${strip}</div>${weekRows}
     <dl><div><dt>${ic('cal')}운동일</dt><dd>${days}일</dd></div><div><dt>${ic('flame','#d9731a')}칼로리</dt><dd>${comma(kcal)}</dd></div><div><dt>${ic('bolt','#b8860b')}연속 기록</dt><dd>${streak()}일</dd></div></dl></div>
   <div class="cols"><div class="card" style="align-self:start">
     <div class="row between"><button data-month="-1" aria-label="이전 달">‹</button><h2 style="margin:0">${y}년 ${m+1}월</h2><button data-month="1" aria-label="다음 달">›</button></div>
@@ -963,6 +965,7 @@ function renderFit(){
 function fitClick(e){
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.rec)return detail(b.dataset.rec);
+  if(b.dataset.wk){wkOff=Math.min(0,wkOff+ +b.dataset.wk);return renderFit()}
   if(b.dataset.month){calMonth.setMonth(calMonth.getMonth()+ +b.dataset.month);return renderFit()}
   if(b.dataset.day){$('#fFrom').value=$('#fTo').value=b.dataset.day;$('#fType').value='';$('#fText').value='';return go('history')}
   if(b.dataset.new){
@@ -972,6 +975,7 @@ function fitClick(e){
   }
 }
 $('#v-fit').onclick=fitClick;
+$('#v-fit').addEventListener('change',e=>{if(e.target.id==='wkSel'){wkOff=+e.target.value;renderFit()}});
 
 /* ---------- 내역 · 상세 ---------- */
 function filtered(){
