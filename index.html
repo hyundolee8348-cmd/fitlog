@@ -449,7 +449,7 @@ const MAIN_EX=['스쿼트','데드리프트','벤치프레스','덤벨숄더프�
 const EXERCISES={'덤벨숄더프레스':'어깨','바벨로우':'등','벤치프레스':'가슴','인클라인 덤벨프레스':'가슴','케이블 플라이':'가슴','데드리프트':'등','랫풀다운':'등','바벨 로우':'등','풀업':'등','오버헤드프레스':'어깨','사이드 레터럴 레이즈':'어깨','스쿼트':'하체','레그프레스':'하체','런지':'하체','레그컬':'하체','바벨 컬':'팔','트라이셉스 푸시다운':'팔','플랭크':'코어','크런치':'코어','버피':'전신'};
 
 /* ---------- 저장소 ---------- */
-const KEY='fitlog.v1', DRAFT='fitlog.draft', LIVE='fitlog.live';
+const KEY='fitlog.v1', DRAFT='fitlog.draft', LIVE='fitlog.live', WLIVE='fitlog.wlive';
 const store={
   get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -796,6 +796,27 @@ function startSet(e,set){
 function stopTotal(){if(!totWatch)return;F.sec=Math.round(totWatch.base+(Date.now()-totWatch.t)/1000);totWatch=null}
 function stopAll(){stopSet(true);endRest();stopEx(true);stopTotal()}
 const stopWatch=()=>{stopAll()},stopRest=()=>{endRest()};
+/* 측정 중인 타이머를 시각(절대시간)과 함께 저장 — 앱이 꺼졌다 켜져도 이어서 잰다 */
+function saveWatch(){
+  if(!(watch||restWatch||setWatch||totWatch)){store.del(WLIVE);return}
+  const ix=x=>F.exercises.indexOf(x);
+  store.set(WLIVE,{tot:totWatch,w:watch&&ix(watch.ex)>=0?{i:ix(watch.ex),t:watch.t,base:watch.base}:null,
+    s:setWatch&&ix(setWatch.ex)>=0?{i:ix(setWatch.ex),j:setWatch.ex.sets.indexOf(setWatch.set),t:setWatch.t}:null,
+    r:restWatch&&ix(restWatch.ex)>=0?{k:restWatch.kind,i:ix(restWatch.ex),j:restWatch.set?restWatch.ex.sets.indexOf(restWatch.set):-1,t:restWatch.t}:null});
+}
+function restoreWatch(){
+  const d=store.get(WLIVE);if(!d||F.type!=='weight')return;
+  const ex=i=>F.exercises[i],now=Date.now(),ok=t=>Number.isFinite(t)&&t>0&&t<=now;
+  if(d.tot&&ok(d.tot.t))totWatch={t:d.tot.t,base:num(d.tot.base)};
+  if(d.w&&ex(d.w.i)&&ok(d.w.t))watch={ex:ex(d.w.i),t:d.w.t,base:num(d.w.base)};
+  if(d.s&&ex(d.s.i)?.sets[d.s.j]&&ok(d.s.t))setWatch={ex:ex(d.s.i),set:ex(d.s.i).sets[d.s.j],t:d.s.t};
+  if(d.r&&ex(d.r.i)&&ok(d.r.t)){
+    if(d.r.k==='gap')restWatch={kind:'gap',ex:ex(d.r.i),t:d.r.t};
+    else if(ex(d.r.i).sets[d.r.j])restWatch={kind:'set',ex:ex(d.r.i),set:ex(d.r.i).sets[d.r.j],t:d.r.t};
+  }
+}
+addEventListener('pagehide',saveWatch);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWatch()});
 function nextSetIdx(e){return e.sets.findIndex(x=>!x.done&&!x.sec)}
 function exMainLabel(e){
   if(setWatch?.ex===e)return `⏹ ${e.sets.indexOf(setWatch.set)+1}세트 종료`;
@@ -810,6 +831,7 @@ function exLine(e){
   return parts.join(' · ');
 }
 setInterval(()=>{
+  saveWatch();
   if(!$('#form'))return;
   const tc=$('#totClock');if(tc&&totWatch)tc.textContent=clock(totWatch.base+(Date.now()-totWatch.t)/1000);
   const act=new Set([watch?.ex,setWatch?.ex,restWatch?.ex].filter(Boolean));
@@ -846,7 +868,7 @@ function onClick(ev){
   else if(a==='unlink')F.segs=[];
   else if(a==='openMap'){if(!live){$('#mType').value=F.type}go('map');return}
   else if(a==='viewRoute'){if(setTrack(F.segs)){go('map');fit()}return}
-  renderForm();
+  saveWatch();renderForm();
 }
 function onSubmit(ev){
   ev.preventDefault();
@@ -869,7 +891,7 @@ function onSubmit(ev){
   db.records=db.records.filter(x=>x.id!==r.id).concat(r);
   if(!save()){db.records=before;return}
   if(!db.profile.weight&&r.weight)Object.assign(db.profile,{weight:r.weight,sex:r.sex,height:r.height||'',birth:r.age?new Date().getFullYear()-r.age:''}),save();
-  store.del(DRAFT);F=blank(r.type);renderForm();toast('저장했습니다.');clearFilters();go('history');
+  store.del(DRAFT);store.del(WLIVE);F=blank(r.type);renderForm();toast('저장했습니다.');clearFilters();go('history');
 }
 const vr=$('#v-record');
 vr.addEventListener('input',onInput);vr.addEventListener('click',onClick);vr.addEventListener('submit',onSubmit);
@@ -3382,6 +3404,7 @@ applyTheme();
 const draft=store.get(DRAFT);
 if(draft&&TYPES[draft.type]&&Array.isArray(draft.exercises)&&Array.isArray(draft.segs)){F={...blank(draft.type),...draft,exercises:draft.exercises.map(cleanEx),segs:cleanSegs(draft.segs)}}
 else F=blank('run');
+restoreWatch();
 renderForm();buttons();refresh();
 const saved=store.get(LIVE);
 if(saved&&count(cleanSegs(saved.track))){
