@@ -445,7 +445,8 @@ const iconFor=t=>{const k=Object.keys(TYPES).find(k=>t.startsWith(TYPES[k]+' ·'
 const SHORT={run:'러',walk:'걷',bike:'자',weight:'웨'};
 const COND=['','😫 매우 나쁨','🙁 나쁨','😐 보통','🙂 좋음','😄 최상'];
 const PARTS=['가슴','등','어깨','하체','팔','코어','전신','기타'];
-const EXERCISES={'벤치프레스':'가슴','인클라인 덤벨프레스':'가슴','케이블 플라이':'가슴','데드리프트':'등','랫풀다운':'등','바벨 로우':'등','풀업':'등','오버헤드프레스':'어깨','사이드 레터럴 레이즈':'어깨','스쿼트':'하체','레그프레스':'하체','런지':'하체','레그컬':'하체','바벨 컬':'팔','트라이셉스 푸시다운':'팔','플랭크':'코어','크런치':'코어','버피':'전신'};
+const MAIN_EX=['스쿼트','데드리프트','벤치프레스','덤벨숄더프레스','랫풀다운','바벨로우'];
+const EXERCISES={'덤벨숄더프레스':'어깨','바벨로우':'등','벤치프레스':'가슴','인클라인 덤벨프레스':'가슴','케이블 플라이':'가슴','데드리프트':'등','랫풀다운':'등','바벨 로우':'등','풀업':'등','오버헤드프레스':'어깨','사이드 레터럴 레이즈':'어깨','스쿼트':'하체','레그프레스':'하체','런지':'하체','레그컬':'하체','바벨 컬':'팔','트라이셉스 푸시다운':'팔','플랭크':'코어','크런치':'코어','버피':'전신'};
 
 /* ---------- 저장소 ---------- */
 const KEY='fitlog.v1', DRAFT='fitlog.draft', LIVE='fitlog.live';
@@ -680,7 +681,7 @@ function renderForm(){
     <div class="totbar"><span>전체 운동 시간 <b id="totClock">${clock(totWatch?totWatch.base+(Date.now()-totWatch.t)/1000:s)}</b></span><button type="button" data-act="totEnd"${totWatch?'':' disabled'}>전체 종료</button></div>
     <datalist id="exList">${[...new Set([...Object.keys(EXERCISES),...db.records.flatMap(r=>r.exercises.map(e=>e.name))])].filter(Boolean).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     ${F.exercises.map((e,i)=>`<div class="ex" data-i="${i}">
-      <div class="grid"><label>운동 종류<input data-x="name" list="exList" maxlength="60" value="${esc(e.name)}"></label>
+      <div class="grid"><label>운동 종류${exPick(e)}</label>
       <label>부위<select data-x="part">${options(PARTS.map(p=>[p,p]),e.part)}</select></label>
       <label>이 운동 소요시간 (분)<input data-x="min" type="number" min="0" step="any" value="${e.sec?+(e.sec/60).toFixed(2):''}"></label></div>
       <div class="row" style="margin:6px 0"><button type="button" class="${setWatch?.ex===e?'primary':''}" data-act="setMain" aria-pressed="${setWatch?.ex===e}">${exMainLabel(e)}</button>${watch?.ex===e?'<button type="button" data-act="watch">⏹ 운동 종료</button>':''}<span class="muted">${lastText(e.name)}</span></div>
@@ -714,6 +715,22 @@ function renderForm(){
   </div></form>`;
   computed();
 }
+function exNames(){const o=[...new Set([...Object.keys(EXERCISES),...db.records.flatMap(r=>r.exercises.map(e=>e.name))])].filter(n=>n&&!MAIN_EX.includes(n));return o}
+function exPick(e){
+  const known=MAIN_EX.includes(e.name)||exNames().includes(e.name),custom=e.custom||(e.name&&!known);
+  const opt=(v,l)=>`<option value="${esc(v)}"${!custom&&e.name===v?' selected':''}>${esc(l||v)}</option>`;
+  return `<select data-x="name"><option value=""${!custom&&!e.name?' selected':''}>선택하세요</option><optgroup label="기본">${MAIN_EX.map(n=>opt(n)).join('')}</optgroup><optgroup label="그 외">${exNames().map(n=>opt(n)).join('')}</optgroup><option value="__custom"${custom?' selected':''}>직접 입력…</option></select>${custom?`<input data-x="name" maxlength="60" placeholder="운동 이름" value="${esc(e.name)}" style="margin-top:6px">`:''}`;
+}
+function lastEx(name){
+  if(!name)return null;
+  const r=[...db.records].filter(r=>r.id!==F.id&&r.exercises.some(e=>e.name===name&&e.sets.length)).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  return r?r.exercises.find(e=>e.name===name&&e.sets.length):null;
+}
+function fillLast(e){   // 아직 손대지 않은 세트라면 지난 기록의 무게·횟수를 채운다
+  const l=lastEx(e.name);if(!l)return false;
+  if(!e.sets.every(t=>!t.kg&&!t.done&&!t.sec&&!t.rest))return false;
+  e.sets=l.sets.map(t=>({reps:t.reps,kg:t.kg,sec:0,rest:0,done:false}));return true;
+}
 function lastText(name){
   if(!name)return'';
   const r=[...db.records].filter(r=>r.id!==F.id&&r.exercises.some(e=>e.name===name)).sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -743,6 +760,7 @@ function onInput(ev){
   else{
     const ex=t.closest('.ex');if(!ex)return;const e=F.exercises[ex.dataset.i];
     if(t.dataset.x==='min')e.sec=Math.round(num(t.value)*60);
+    else if(t.dataset.x==='name'&&t.tagName==='SELECT')return;
     else if(t.dataset.x){e[t.dataset.x]=t.value;if(t.dataset.x==='name'&&EXERCISES[t.value]){e.part=EXERCISES[t.value];$('[data-x=part]',ex).value=e.part}}
     else if(t.dataset.s)e.sets[t.closest('.set').dataset.j][t.dataset.s]=num(t.value);
   }
@@ -812,7 +830,7 @@ function onClick(ev){
   }else if(a==='reset'){if(!confirm('작성 중인 내용을 지울까요?'))return;watch=null;restWatch=null;setWatch=null;totWatch=null;F=blank(F.type);store.del(DRAFT)}
   else if(a==='addEx')F.exercises.push(newEx());
   else if(a==='delEx'){if(watch?.ex===e)stopEx(true);if(setWatch?.ex===e)setWatch=null;if(restWatch?.ex===e)restWatch=null;F.exercises.splice(i,1);const kept=F;toast('운동을 삭제했습니다.',()=>{if(F===kept){F.exercises.splice(i,0,e);renderForm()}})}
-  else if(a==='addSet')e.sets.push({...(e.sets.at(-1)||{reps:10,kg:0,sec:0}),rest:0,done:false});
+  else if(a==='addSet'){const l=e.sets.at(-1)||{reps:10,kg:0};e.sets.push({reps:l.reps,kg:l.kg,sec:0,rest:0,done:false})}
   else if(a==='delSet'){const set=e.sets[+b.closest('.set').dataset.j];if(setWatch?.set===set)setWatch=null;if(restWatch?.set===set)restWatch=null;e.sets.splice(+b.closest('.set').dataset.j,1)}
   else if(a==='done'){const s=e.sets[b.closest('.set').dataset.j];s.done=!s.done}
   else if(a==='watch'){if(watch?.ex===e)stopEx(false);else startEx(e)}
@@ -855,7 +873,14 @@ function onSubmit(ev){
 }
 const vr=$('#v-record');
 vr.addEventListener('input',onInput);vr.addEventListener('click',onClick);vr.addEventListener('submit',onSubmit);
-vr.addEventListener('change',e=>{if(e.target.dataset.x==='name')renderForm()});
+vr.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.x!=='name')return;
+  const exEl=t.closest('.ex'),e=F.exercises[exEl.dataset.i];
+  if(t.tagName==='SELECT'){
+    if(t.value==='__custom'){e.custom=true;e.name=''}
+    else{e.custom=false;e.name=t.value;if(EXERCISES[t.value])e.part=EXERCISES[t.value]}
+  }else{e.name=t.value;if(EXERCISES[t.value])e.part=EXERCISES[t.value]}
+  if(fillLast(e))toast('지난 기록의 무게·횟수를 채웠어요.');
+  renderForm()});
 
 /* ---------- 지도 · GPS · 트리밍 ---------- */
 let map,layer,track=[],drawing=false,live=null,watchId=null,beforeTrim=null,me=null,wake=null;
@@ -2866,8 +2891,8 @@ let tdHide=true;try{tdHide=localStorage.getItem('fitlog.tdhide')!=='0'}catch(_){
 function todoHTML(){
   const ALL=db.todos||[],act=ALL.filter(t=>!t.done&&!t.hold),hold=ALL.filter(t=>t.hold&&!t.done),done=ALL.filter(t=>t.done);
   const arrows=(t,i)=>`<span class="tdmv"><button type="button" data-tdup="${t.id}" aria-label="위로"${i===0?' disabled':''}>▲</button><button type="button" data-tddn="${t.id}" aria-label="아래로"${i===act.length-1?' disabled':''}>▼</button></span>`;
-  const row=(t,i)=>`<div class="tdr"><button type="button" class="tdc" data-tdtog="${t.id}" aria-label="완료" aria-pressed="false"></button><span class="tdt">${esc(t.text)}</span><button type="button" class="tdx" data-tdhold="${t.id}" aria-label="보류">보류</button>${arrows(t,i)}</div>`;
-  const hrow=t=>`<div class="tdr hid"><span class="tdt">${esc(t.text)}</span><button type="button" data-tdrest="${t.id}">복원</button><button type="button" data-tddel="${t.id}">삭제</button></div>`;
+  const row=(t,i)=>`<div class="tdr"><button type="button" class="tdc" data-tdtog="${t.id}" aria-label="완료" aria-pressed="false"></button><span class="tdt">${esc(t.text)}</span><button type="button" class="tdx" data-tdedit="${t.id}" aria-label="수정">수정</button><button type="button" class="tdx" data-tdhold="${t.id}" aria-label="보류">보류</button>${arrows(t,i)}</div>`;
+  const hrow=t=>`<div class="tdr hid"><span class="tdt">${esc(t.text)}</span><button type="button" data-tdedit="${t.id}">수정</button><button type="button" data-tdrest="${t.id}">복원</button><button type="button" data-tddel="${t.id}">삭제</button></div>`;
   const drow=t=>`<div class="tdr done"><button type="button" class="tdc" data-tdtog="${t.id}" aria-label="완료 취소" aria-pressed="true">✓</button><span class="tdt">${esc(t.text)}</span><button type="button" class="tdx" data-tddel="${t.id}" aria-label="삭제">삭제</button></div>`;
   return `<div class="card tdc2"><div class="row between"><h2>할 일 <small class="muted">${done.length}/${act.length+done.length}</small></h2></div>
   <div class="tdadd"><input id="tdIn" maxlength="100" placeholder="할 일을 입력하세요" enterkeyhint="done" autocomplete="off"><button type="button" data-tdadd>추가</button></div>
@@ -3118,13 +3143,14 @@ function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focu
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
 const RENDER={invest:renderInvest,cert:renderCert};
 $('#v-home').onclick=e=>{
-  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel],[data-tdhold],[data-tdrest],[data-tdup],[data-tddn]');
+  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel],[data-tdhold],[data-tdrest],[data-tdup],[data-tddn],[data-tdedit]');
   if(td){const d=td.dataset;
     if('chout' in d){const c=chalCalc();if(c.bal<=0)return toast('출금할 잔액이 없어요.');const v=prompt('출금할 금액(원)을 입력하세요.\n잔액 '+chWon(c.bal),String(c.bal));if(v===null)return;const n=Math.round(+String(v).replace(/[^0-9.]/g,''));if(!(n>0))return toast('금액을 확인해 주세요.');if(n>c.bal)return toast('잔액보다 많이 출금할 수 없어요.');commit(()=>{db.challenge.out=(db.challenge.out||[]).concat({id:uid(),date:today(),amt:n})},chWon(n)+' 출금했어요.');return}
     if('chwdel' in d){if(confirm('이 출금을 취소할까요? 금액이 잔액으로 돌아와요.'))commit(()=>{db.challenge.out=(db.challenge.out||[]).filter(w=>w.id!==d.chwdel)});return}
     if('chgo' in d){document.querySelector('.chc')?.scrollIntoView({behavior:'smooth',block:'start'});return}
     if('tdadd' in d){tdAdd();return}
     if('tdtog' in d){let nowDone=false;commit(()=>{const t=db.todos.find(x=>x.id===d.tdtog);if(t){t.done=!t.done;nowDone=t.done}},null);if(nowDone&&tdHide)toast('완료했어요. 아래 \'완료\'에서 볼 수 있어요.');return}
+    if('tdedit' in d){const t=db.todos.find(x=>x.id===d.tdedit);if(!t)return;const v=prompt('할 일을 수정하세요.',t.text);if(v===null)return;const n=v.trim().slice(0,100);if(!n)return toast('내용을 입력해 주세요.');if(n===t.text)return;commit(()=>{t.text=n},'수정했어요.');return}
     if('tdhold' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdhold);if(t)t.hold=true},'보류로 옮겼어요.');return}
     if('tdrest' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdrest);if(t)t.hold=false});return}
     if('tdup' in d||'tddn' in d){const id=d.tdup||d.tddn,dir='tdup' in d?-1:1;commit(()=>{const L=db.todos,idx=L.map((x,k)=>(!x.done&&!x.hold)?k:-1).filter(k=>k>=0),pos=idx.findIndex(k=>L[k].id===id),to=pos+dir;if(pos<0||to<0||to>=idx.length)return;[L[idx[pos]],L[idx[to]]]=[L[idx[to]],L[idx[pos]]]});return}
