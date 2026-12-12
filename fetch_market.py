@@ -233,12 +233,13 @@ def m2(since=date.today() - timedelta(days=150)):
 
 SOURCES = {'kospi': first(kospi, lambda s: yahoo('%5EKS11', s)), 'fx': fx, 'btc': btc,
            'gold': first(lambda s: yahoo('GC=F', s), lambda s: stooq('xauusd', s)),
+           'dxy': first(lambda s: yahoo('DX-Y.NYB', s), lambda s: yahoo('DX=F', s)),
            'sp500': first(sp500, lambda s: yahoo('%5EGSPC', s)), 'nasdaq': first(nasdaq, lambda s: yahoo('%5EIXIC', s)),
            'us10': lambda since=SINCE: treasury('10 Yr', since),
            'us2': lambda since=SINCE: treasury('2 Yr', since), 'm2': m2}
 
 # 과거 데이터 시작일 (history.json)
-START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'gold': date(2000, 9, 1), 'sp500': date(1990, 1, 2), 'nasdaq': date(1971, 2, 5),
+START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'gold': date(2000, 9, 1), 'dxy': date(1971, 1, 4), 'sp500': date(1990, 1, 2), 'nasdaq': date(1971, 2, 5),
          'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2), 'm2': date(1990, 1, 1)}
 
 def gold_old():
