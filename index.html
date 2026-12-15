@@ -1168,7 +1168,11 @@ function detail(id){
   <div class="row" style="margin-top:12px"><button class="primary" data-d="edit">수정</button><button data-d="dup">오늘 날짜로 복사</button><button class="danger" data-d="del">삭제</button></div>`;
   d.showModal();
   if(r.segs.length){
-    if(window.L){detailMap=L.map('dmap');tileLayer().addTo(detailMap);const g=L.layerGroup().addTo(detailMap);detailMap.fitBounds(r.segs.flat().map(p=>[p[0],p[1]]),{padding:[20,20],maxZoom:17});drawRoute(g,r.segs);if(r.g)paceRoute(g,r.segs);ends(g,r.segs)}
+    if(window.L){const dm=detailMap=L.map('dmap');tileLayer().addTo(dm);const g=L.layerGroup().addTo(dm),pts=r.segs.flat().map(p=>[p[0],p[1]]);
+      const fix=()=>{if(detailMap!==dm)return;dm.invalidateSize();dm.fitBounds(pts,{padding:[20,20],maxZoom:17})};   // 창이 열리는 중이면 크기가 0이라 선이 안 그려지므로 열린 뒤 다시 맞춘다
+      fix();drawRoute(g,r.segs);if(r.g)paceRoute(g,r.segs);ends(g,r.segs);
+      requestAnimationFrame(()=>requestAnimationFrame(fix));setTimeout(fix,200);setTimeout(fix,600);
+      if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(detailMap===dm)dm.invalidateSize()});ro.observe($('#dmap'));d.addEventListener('close',()=>ro.disconnect(),{once:true})}}
     else $('#dmap').textContent='지도를 불러올 수 없습니다.';
   }
   d.onclick=e=>{
@@ -1228,7 +1232,7 @@ function paceRoute(layer,segs){
 let playTimer;
 function playRoute(r){
   if(!detailMap)return toast('지도를 불러올 수 없습니다.');
-  clearInterval(playTimer);const pts=r.segs.flat(),dot=L.circleMarker([pts[0][0],pts[0][1]],{radius:8,color:'#fff',weight:3,fillColor:'#2f6fd0',fillOpacity:1}).addTo(detailMap);
+  detailMap.invalidateSize();clearInterval(playTimer);const pts=r.segs.flat(),dot=L.circleMarker([pts[0][0],pts[0][1]],{radius:8,color:'#fff',weight:3,fillColor:'#2f6fd0',fillOpacity:1}).addTo(detailMap);
   let i=0;const step=Math.max(1,Math.ceil(pts.length/150));
   playTimer=setInterval(()=>{i+=step;if(i>=pts.length||!detailMap){clearInterval(playTimer);dot.remove();return}dot.setLatLng([pts[i][0],pts[i][1]])},60);
 }
