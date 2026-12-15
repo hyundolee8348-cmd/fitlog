@@ -56,6 +56,7 @@ button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 .badge{font-size:12px;border-left:5px solid;padding-left:6px;white-space:nowrap;font-weight:700}
 .map{height:56vh;min-height:300px;border-radius:12px;border:1px solid var(--line);background:var(--soft);z-index:0;display:flex;align-items:center;justify-content:center;text-align:center}
 .map.leaflet-container{display:block}
+.leaflet-overlay-pane svg{width:auto;height:auto;max-width:none;max-height:none;display:inline}   /* 전역 svg{width:100%} 규칙이 지도 경로 레이어를 0 크기로 만들어 선이 안 보였다 */
 .map.small{height:240px;min-height:240px;margin-top:10px}
 .ex{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
 .set{display:grid;grid-template-columns:28px repeat(4,minmax(0,1fr)) 30px 30px;gap:4px;align-items:center;margin-top:4px}
