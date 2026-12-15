@@ -313,7 +313,7 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 .stm{padding:7px 0!important;font-size:11px;font-weight:700;white-space:nowrap;border-radius:8px}.stm.on{background:#2e9e52!important;color:#fff!important}.exclk{min-height:18px;margin:2px 0 6px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent,#8a5a2b)}.totbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 10px;padding:10px 12px;border-radius:14px;background:var(--soft,#eee);font-size:13px}.totbar b{font-size:18px;font-variant-numeric:tabular-nums;margin-left:4px}.totbar button{min-height:34px}
 .set .srun{color:#2e9e52;font-weight:700}
 #v-invest .item{padding:8px 0;min-height:44px;gap:8px}#v-invest .item .grow b{font-size:13px;line-height:1.35}#v-invest .item .side{font-size:13px}#v-invest .item small{font-size:11px}
-.dv.kc{font-size:14px;line-height:1.15}.dv.kc small.kg{display:block;font-size:10px;font-weight:500;color:var(--muted);margin-left:0}.dv small.tm{display:block;font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.2;margin:1px 0 0}</style>
+.dv.kc{font-size:14px;line-height:1.15}.dv.kc small.kg{display:block;font-size:10px;font-weight:500;color:var(--muted);margin-left:0}.dv small.tm{display:block;font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.2;margin:1px 0 0}.evrw{display:flex;align-items:stretch;gap:6px;margin-top:4px}.evrw .evr{margin-top:0;flex:1;min-width:0;width:auto}.evok{flex:none;min-width:48px;min-height:44px;padding:0 8px;border:0;border-radius:12px;background:var(--soft);font:inherit;font-size:12px;font-weight:700;color:var(--muted)}.evrw.evdn .evr{min-height:34px;padding-top:5px;padding-bottom:5px;opacity:.6}.evrw.evdn .evok{min-height:34px}.evrw.evdn .evn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:line-through}.evrw.evdn .evn small,.evrw.evdn .evmp{display:none}</style>
 </head>
 <body>
 <div id="boot"><b>앱이 실행되지 않은 상태입니다.</b><br>아이폰 '파일' 앱 미리보기에서는 동작하지 않습니다. 이 파일을 https 웹 주소에 올린 뒤 Safari로 접속하세요. 최신 버전의 Safari가 필요합니다.</div>
@@ -513,6 +513,7 @@ function cleanDB(d){
       goals:{engMin:num(g.engMin??150),certMin:num(g.certMin??300),km:num(g.km??15),walkKm:num(g.walkKm),bikeKm:num(g.bikeKm),weightKg:num(g.weightKg),count:num(g.count??4),kcal:num(g.kcal??1500)}},
     records:(Array.isArray(d.records)?d.records:[]).map(cleanRecord).filter(Boolean),
     courses:(Array.isArray(d.courses)?d.courses:[]).map(c=>({id:okId(c?.id)?c.id:uid(),name:str(c?.name,60),segs:cleanSegs(c?.segs)})).filter(c=>c.segs.length),
+    evDone:Object.fromEntries(Object.keys(d.evDone&&typeof d.evDone==='object'?d.evDone:{}).filter(k=>k.length<=160).slice(-3000).map(k=>[k,1])),
     body:(Array.isArray(d.body)?d.body:[]).filter(b=>/^\d{4}-\d\d-\d\d$/.test(b?.date)&&num(b.kg)>0).map(b=>({date:b.date,kg:num(b.kg)}))};
 }
 const FORMS={
@@ -2952,7 +2953,7 @@ function evWeekHTML(by,sel){
   let rows='',n=0;
   for(let i=0;i<7;i++){
     const d=new Date(b);d.setDate(b.getDate()+i);const k=ymd(d),es=(by[k]||[]).slice().sort(evSort),hn=holName(k);n+=es.length;if(!es.length&&!hn)continue;
-    rows+=`<div class="wkd${k===today()?' today':''}"><button type="button" class="wkh ${dayCls(k)}" data-evsel="${k}"><b>${d.getDate()}</b><span>${DOWK[d.getDay()]}</span></button><div class="wkl">${hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[k]?' style="color:#d0342c"':''}>${hn}</span></div>`:''}${es.map(e=>`<button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evl"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span>${evMapB(e)}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span></button>`).join('')}</div></div>`;
+    rows+=`<div class="wkd${k===today()?' today':''}"><button type="button" class="wkh ${dayCls(k)}" data-evsel="${k}"><b>${d.getDate()}</b><span>${DOWK[d.getDay()]}</span></button><div class="wkl">${hn?`<div class="evr hol">${holIcon(hn)}<span class="evn"${HOL[k]?' style="color:#d0342c"':''}>${hn}</span></div>`:''}${es.map(e=>{const ek=e.ext||e.id,dn=!!(db.evDone&&db.evDone[ek]);return `<div class="evrw${dn?' evdn':''}"><button type="button" class="evr" data-edit="event" data-id="${e.id}"><span class="evl"><span class="evt">${isStay(e)?BED_I('#7a5cc9'):e.time||'종일'}</span>${evMapB(e)}</span><span class="evn">${esc(e.title)}${e.place?`<small>${esc(e.place)}</small>`:''}</span></button><button type="button" class="evok" data-evdone="${esc(ek)}" aria-pressed="${dn}" aria-label="${dn?'복원':'완료'}">${dn?'복원':'완료'}</button></div>`}).join('')}</div></div>`;
   }
   const e6=new Date(b);e6.setDate(e6.getDate()+6);
   return `<div class="evw"><div class="row between"><h3>주간 일정 <small class="muted">${n}건</small></h3><button type="button" data-evwkt>이번 주</button></div>
@@ -3172,13 +3173,14 @@ function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focu
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
 const RENDER={invest:renderInvest,cert:renderCert};
 $('#v-home').onclick=e=>{
-  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel],[data-tdhold],[data-tdrest],[data-tdup],[data-tddn],[data-tdedit]');
+  const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel],[data-tdhold],[data-tdrest],[data-tdup],[data-tddn],[data-tdedit],[data-evdone]');
   if(td){const d=td.dataset;
     if('chout' in d){const c=chalCalc();if(c.bal<=0)return toast('출금할 잔액이 없어요.');const v=prompt('출금할 금액(원)을 입력하세요.\n잔액 '+chWon(c.bal),String(c.bal));if(v===null)return;const n=Math.round(+String(v).replace(/[^0-9.]/g,''));if(!(n>0))return toast('금액을 확인해 주세요.');if(n>c.bal)return toast('잔액보다 많이 출금할 수 없어요.');commit(()=>{db.challenge.out=(db.challenge.out||[]).concat({id:uid(),date:today(),amt:n})},chWon(n)+' 출금했어요.');return}
     if('chwdel' in d){if(confirm('이 출금을 취소할까요? 금액이 잔액으로 돌아와요.'))commit(()=>{db.challenge.out=(db.challenge.out||[]).filter(w=>w.id!==d.chwdel)});return}
     if('chgo' in d){document.querySelector('.chc')?.scrollIntoView({behavior:'smooth',block:'start'});return}
     if('tdadd' in d){tdAdd();return}
     if('tdtog' in d){let nowDone=false;commit(()=>{const t=db.todos.find(x=>x.id===d.tdtog);if(t){t.done=!t.done;nowDone=t.done}},null);if(nowDone&&tdHide)toast('완료했어요. 아래 \'완료\'에서 볼 수 있어요.');return}
+    if('evdone' in d){const k=d.evdone;commit(()=>{db.evDone=db.evDone||{};if(db.evDone[k])delete db.evDone[k];else db.evDone[k]=1},null);return}
     if('tdedit' in d){const t=db.todos.find(x=>x.id===d.tdedit);if(!t)return;const v=prompt('할 일을 수정하세요.',t.text);if(v===null)return;const n=v.trim().slice(0,100);if(!n)return toast('내용을 입력해 주세요.');if(n===t.text)return;commit(()=>{t.text=n},'수정했어요.');return}
     if('tdhold' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdhold);if(t)t.hold=true},'보류로 옮겼어요.');return}
     if('tdrest' in d){commit(()=>{const t=db.todos.find(x=>x.id===d.tdrest);if(t)t.hold=false});return}
