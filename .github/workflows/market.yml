@@ -33,8 +33,8 @@ jobs:
         run: |
           mkdir _site
           cp index.html manifest.webmanifest sw.js icon-*.png _site/
+          if [ -f upload.html ]; then cp upload.html _site/; fi
           python3 fetch_market.py _site/market.json
-          python3 fetch_prices.py _site/prices.json || echo '::warning::종가 수집 실패'
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
