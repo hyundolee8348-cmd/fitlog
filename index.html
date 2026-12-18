@@ -133,6 +133,12 @@ p.big{font-size:28px;font-weight:600;letter-spacing:-.03em;margin:0}
 .item .grow{flex:1;min-width:0;overflow-wrap:anywhere}.item .grow b{font-weight:600;display:block}.item small{display:block;color:var(--muted);font-size:12px}
 .item .side{flex:none;text-align:right;font-weight:600}
 .up{color:var(--danger)}.down{color:var(--c-run)}
+.gc{border-top:1px solid var(--line);padding:10px 0 2px}.gc:first-of-type{border-top:0}
+.gc .gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700}.gc .gh small{font-weight:400;color:var(--muted)}
+.gc .gb{height:6px;border-radius:3px;background:var(--line);margin:5px 0 6px;overflow:hidden}.gc .gb i{display:block;height:100%;background:var(--accent,#8a5a14);opacity:.75}
+.gp{padding:7px 0 7px 10px;border-left:2px solid var(--line);margin:2px 0 4px 2px}
+.gp .gr{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.gp .gr b{font-weight:600}.gp .gr span{text-align:right;white-space:nowrap}
+.gp .ga{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
 .goal{margin:8px 0}
 .wordrow{display:flex;align-items:center;gap:6px}.wordrow .item{flex:1;min-width:0}
 .check{flex:none;width:30px;height:30px;padding:0;border:1.5px solid var(--muted);border-radius:9px;background:none}
@@ -1858,11 +1864,47 @@ async function applyPrices(manual){
     if(current==='invest')renderInvest();else if(changed&&current==='home')renderHome();
   }catch(e){}
 }
+const accOf=n=>{const m=/^\[([^\]]+)\]\s*/.exec(n||'');return m?m[1]:'기타'};
+const baseOf=n=>(n||'').replace(/^\[[^\]]+\]\s*/,'').trim();
+const GCATS=['주식형','해외 장기채','커버드콜','국내 채권','달러 단기채','현금성','기타'];
+function catOf(h){
+  const n=baseOf(h.name);
+  if(h.kind==='예적금'||/현금성|MMF|CMA|예금|적금/.test(n))return '현금성';
+  if(/커버드콜/.test(n))return '커버드콜';
+  if(/달러단기채/.test(n))return '달러 단기채';
+  if(/30년|울트라|장기채/.test(n)&&/국채|채권/.test(n))return '해외 장기채';
+  if(/국고채|국채|채권/.test(n)||h.kind==='채권')return '국내 채권';
+  if(/나스닥|S&P|코스피|KOSPI|200|반도체|콘텐츠|배당|주식/.test(n)||h.kind==='주식'||h.kind==='ETF')return '주식형';
+  return '기타';
+}
+function grpCard(){
+  const hs=db.holds.filter(h=>h.value>0);if(!hs.length)return '';
+  const tot=sum(hs,'value'),fmtPct=(g,c)=>c>0?`${g>0?'+':''}${(g/c*100).toFixed(2)}%`:'',cls=g=>g>0?'up':g<0?'down':'',amt=g=>db.settings.hideMoney?'•••••원':(g>0?'+':'')+won(g);
+  const cats={};
+  for(const h of hs){
+    const c=catOf(h),k=baseOf(h.name),C=cats[c]||(cats[c]={name:c,items:{}}),I=C.items[k]||(C.items[k]={name:k,qty:0,hasQty:true,value:0,cost:0,cv:0,acc:[]});
+    I.value+=h.value;if(h.cost>0){I.cost+=h.cost;I.cv+=h.value}if(h.qty>0)I.qty+=h.qty;else I.hasQty=false;
+    I.acc.push({a:accOf(h.name),v:h.value,c:h.cost>0?h.cost:0});
+  }
+  const list=Object.values(cats).map(C=>{const it=Object.values(C.items).sort((a,b)=>b.value-a.value);return{...C,it,value:sum(it,'value'),cost:sum(it,'cost'),cv:sum(it,'cv')}}).sort((a,b)=>GCATS.indexOf(a.name)-GCATS.indexOf(b.name));
+  const inc=db.holds.filter(h=>h.inc&&!h.value),incT=sum(inc,'inc');
+  const allC=sum(list,'cost'),allV=sum(list,'cv');
+  return `<div class="card"><div class="row between head"><h2>종목별 한눈에</h2><span class="muted">계좌 합산</span></div>
+  <p class="muted">여러 계좌의 같은 상품은 하나로 묶었어요. 평가손익 ${amt(allV-allC)} <b class="${cls(allV-allC)}">${fmtPct(allV-allC,allC)}</b></p>
+  ${list.map(C=>`<div class="gc"><div class="gh"><span>${esc(C.name)}</span><span>${money(C.value)}</span></div>
+    <div class="gb"><i style="width:${(C.value/tot*100).toFixed(1)}%"></i></div>
+    <div class="gh"><small>비중 ${(C.value/tot*100).toFixed(1)}% · ${C.it.length}종목</small><small class="${cls(C.cv-C.cost)}">${C.cost>0?amt(C.cv-C.cost)+' · '+fmtPct(C.cv-C.cost,C.cost):''}</small></div>
+    ${C.it.map(I=>`<div class="gp"><div class="gr"><b>${esc(I.name)}</b><span>${money(I.value)}</span></div>
+      <div class="gr"><small class="muted">${I.hasQty&&I.qty?I.qty.toLocaleString('ko-KR')+'주 · ':''}${I.acc.length>1?I.acc.length+'개 계좌':I.acc[0].a}</small><span class="${cls(I.cv-I.cost)}">${I.cost>0?amt(I.cv-I.cost)+' · '+fmtPct(I.cv-I.cost,I.cost):''}</span></div>
+      ${I.acc.length>1?`<div class="ga">${I.acc.map(a=>`${esc(a.a)} ${money(a.v)}${a.c?` <span class="${cls(a.v-a.c)}">${fmtPct(a.v-a.c,a.c)}</span>`:''}`).join(' · ')}</div>`:''}</div>`).join('')}</div>`).join('')}
+  ${incT?`<p class="muted" style="margin-top:8px">분배금·실현수익 누적 <b class="up">+${db.settings.hideMoney?'•••••원':won(incT)}</b>${inc.length>1?` (${inc.map(h=>esc(accOf(h.name))).join('·')})`:''}</p>`:''}</div>`;
+}
 function renderInvest0(){
   const s=invSum(),kinds=KINDS.map(([k])=>[k,sum(db.holds.filter(h=>h.kind===k),'value')]).filter(k=>k[1]>0).sort((a,b)=>b[1]-a[1]);
   $('#v-invest').innerHTML=`
   <div class="card"><div class="row between head"><h2>총 평가금액</h2><button data-hide aria-pressed="${db.settings.hideMoney}">${db.settings.hideMoney?'금액 보기':'금액 가리기'}</button></div>
     <p class="big">${money(s.value)}</p><p>원금 ${money(s.cost)} · 손익 ${gainText(s)}</p>${s.inc?`<p class="muted">평가손익 ${db.settings.hideMoney?'•••••원':(s.un>0?'+':'')+won(s.un)} · 분배금·실현수익 ${db.settings.hideMoney?'•••••원':'+'+won(s.inc)}</p>`:''}${trend()}</div>
+  ${grpCard()}
   <div class="card">${head('보유 자산','hold')}${listing('hold',[...db.holds].sort((a,b)=>b.value-a.value),h=>line('hold',h.id,esc(h.name),h.kind+(PX[h.code]&&h.qty>0?` · 종가 ${won(PX[h.code].c)} (${pxMd(PX[h.code].d)})`:''),`${h.inc&&!h.value?`<span class="up">+${db.settings.hideMoney?'•••••원':won(h.inc)}</span>`:money(h.value)}${h.cost?`<small class="${h.value>h.cost?'up':h.value<h.cost?'down':''}">${h.value>h.cost?'+':''}${((h.value-h.cost)/h.cost*100).toFixed(1)}%</small>`:''}`),'보유 자산을 추가하고, 평가금액이 바뀌면 눌러서 고치세요. 시세는 자동으로 가져오지 않습니다.',5)}
     ${kinds.length?`<h3>자산 구성</h3>${kinds.map(([k,v])=>progress(k,Math.round(v/s.value*100),100,x=>x+'%').replace(/ \/ 100%/,'')).join('')}`:''}</div>
   <div class="card">${head('투자 일지','trade')}${listing('trade',newest(db.trades),t=>line('trade',t.id,`${t.act} ${esc(t.name)}`,`${md(t.date)} ${esc(t.memo)}`,t.amount?money(t.amount):''),'사고판 이유를 적어 두면 나중에 판단을 돌아볼 수 있습니다.')}</div>`;
