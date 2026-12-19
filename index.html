@@ -1793,13 +1793,14 @@ function openForm(kind,id,preset={}){
   editing={kind,id:old?.id};
   const field=([k,label,type,req,opts])=>{
     const val=v[k]??'',need=req?'required':'';
-    if(type==='area')return `<label class="wide">${label}<textarea name="${k}" rows="3" maxlength="2000">${esc(val)}</textarea></label>`;
+    if(type==='area')return `<label class="wide">${label}<textarea name="${k}" rows="7" maxlength="2000" style="min-height:9em">${esc(val)}</textarea></label>`;
     if(type==='select')return `<label>${label}<select name="${k}">${options(opts().map(([a,b])=>[esc(a),esc(b)]),esc(val))}</select></label>`;
     return `<label>${label}<input name="${k}" type="${type}" ${need} ${type==='number'?'min="0" step="any" inputmode="decimal"':type==='text'?'maxlength="100"':''} value="${esc(val===0&&!old?'':val)}"></label>`;
   };
   $('#lifeDlg').innerHTML=`<form><h2>${def.title} ${old?'수정':'추가'}</h2><div class="grid">${def.f.map(field).join('')}</div>
     <div class="row between" style="margin-top:14px">${old?'<button type="button" class="danger" data-x-del>삭제</button>':'<span></span>'}<span class="row"><button type="button" data-x-close>취소</button><button class="primary">저장</button></span></div></form>`;
   $('#lifeDlg').showModal();
+  if(old)setTimeout(()=>{const e=document.activeElement;if(e&&e.closest&&e.closest('#lifeDlg')&&e.tagName!=='BUTTON')e.blur()},0);
 }
 function snapshot(){
   const s={date:today(),value:sum(db.holds,'value'),cost:sum(db.holds,'cost')};
