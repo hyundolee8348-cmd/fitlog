@@ -3645,10 +3645,12 @@ function tlRender(){
       const pts=step>1?g.pts.filter((_,i)=>i%step===0||i===g.pts.length-1):g.pts;L.polyline(pts,{color:'#2f6fd0',weight:z>=13?4:3,opacity:.55,interactive:false}).addTo(tlLayer)}}}
     let n=0;for(const p of sc.places){if(n>800)break;if(inB(p.la,p.ln)){n++;dot(p.la,p.ln,Math.min(11,4+Math.sqrt(p.d.size)),p.kr?'#c62828':'#c62828',`${p.nm?p.nm+' · ':''}${p.d.size}일 · ${p.m>=60?Math.floor(p.m/60)+'시간':p.m+'분'}`,false)}}}
 }
+const TL_LM=[['대한민국','🏯'],['일본','🗻'],['중국','🏯'],['대만','🏙️'],['홍콩','🌃'],['몽골','🐎'],['베트남','🏮'],['태국','🛕'],['싱가포르','🦁'],['말레이시아','🏙️'],['인도네시아','🌋'],['필리핀','🏝️'],['캄보디아','🛕'],['라오스','🛕'],['인도','🕌'],['네팔','🏔️'],['아랍에미리트','🏙️'],['튀르키예','🕌'],['터키','🕌'],['이집트','🐪'],['모로코','🕌'],['이스라엘','🕍'],['사우디','🕌'],['카타르','🏙️'],['오스트레일리아','🦘'],['호주','🦘'],['뉴질랜드','🥝'],['괌','🏝️'],['사이판','🏝️'],['미국','🗽'],['캐나다','🍁'],['멕시코','🌮'],['브라질','⛪'],['페루','🦙'],['아르헨티나','💃'],['영국','🎡'],['아일랜드','☘️'],['프랑스','🗼'],['벨기에','🍫'],['네덜란드','🌷'],['독일','🏛️'],['스위스','🏔️'],['오스트리아','🎻'],['이탈리아','🏛️'],['바티칸','⛪'],['스페인','⛪'],['포르투갈','⛵'],['그리스','🏛️'],['폴란드','🏰'],['체코','🏰'],['헝가리','🏰'],['크로아티아','🏰'],['덴마크','🧜'],['스웨덴','🏰'],['노르웨이','⛰️'],['핀란드','🎅'],['아이슬란드','🌋'],['러시아','🕍'],['우크라이나','🌻']];
+const tlLm=n=>{n=n||'';const f=TL_LM.find(([k])=>n.includes(k));return f?f[1]:'🌍'};
 async function tlWorld(fit=true){
   if(!initTMap())return;tlSceneBuild();const sc=tlSc;
   const rows=[];
-  for(const c of sc.countries.filter(c=>!c.kr)){const ds=[...c.d].sort();rows.push(`🌍 ${c.nm} · ${c.d.size}일 (${ds[0].slice(2)}${ds.length>1?' ~ '+ds.at(-1).slice(2):''})`)}
+  for(const c of sc.countries.filter(c=>!c.kr)){const ds=[...c.d].sort();rows.push(`${tlLm(c.nm)} ${c.nm} · ${c.d.size}일 (${ds[0].slice(2)}${ds.length>1?' ~ '+ds.at(-1).slice(2):''})`)}
   for(const t of sc.trips)rows.push(t.t==='flight'?`✈ ${t.d.slice(2)} ${t.n}`:`${t.t==='hotel'?'🏨':'🧳'} ${t.d.slice(2)}${t.e?' ~ '+t.e.slice(2):''} ${t.n}${t.c?' · '+t.c:''}`);
   $('#tlWL').innerHTML=`<p class="muted"><span style="color:#2f6fd0">●</span> 국내 <span style="color:#c62828">●</span> 해외 <span style="color:#7b3fb3">●</span> 숙소·여행 <span style="color:#e08a00">- -</span> 항공 · ${sc.countries.length?sc.countries.length+'개 나라 · ':''}장소 ${sc.cities.length}곳</p>`+(rows.length?`<div style="font-size:13px">${rows.map(x=>`<div style="padding:3px 0;border-bottom:1px solid var(--line)">${esc(x)}</div>`).join('')}</div>`:'<p class="muted">이 기간에는 해외 기록이 없어요.</p>');
   const all=[...sc.countries.map(c=>[c.la,c.ln]),...sc.trips.flatMap(t=>t.t==='flight'&&t.a&&t.b?[t.a,t.b]:t.p?[t.p]:[])];
@@ -3673,7 +3675,7 @@ function renderMe(){renderWish();if(!initTMap())return;setTimeout(()=>{tmap.inva
 function tlFs(on){const m=$('#tmap');m.classList.toggle('full',on);$('#tFsX').hidden=!on;document.body.style.overflow=on?'hidden':'';tmap&&setTimeout(()=>tmap.invalidateSize(),50)}
 function tlHead(){const k=tlDays();$('#tlCnt').textContent=k.length?`${k.length}일 · ${k[0]} ~ ${k.at(-1)}`:'가져온 데이터 없음'}
 /* ---- 기간 선택(연·월·주) 공통 부품: 지도·이동거리·자주 간 곳·국가별·도시별이 각각 따로 가져요 ---- */
-const TLS={map:{per:'all',pv:''},dist:{per:'y',pv:''},top:{per:'all',pv:'',reg:'os',unit:'place'},ctry:{per:'all',pv:'',reg:'os'},city:{per:'all',pv:'',reg:'os',unit:'city'}};
+const TLS={map:{per:'all',pv:''},dist:{per:'y',pv:''},top:{per:'all',pv:'',reg:'os',unit:'country'},ctry:{per:'all',pv:'',reg:'os'},city:{per:'all',pv:'',reg:'os',unit:'prov'}};
 const tlYmd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const tlMon=k=>{const [y,m,d]=k.split('-').map(Number),t=new Date(y,m-1,d);t.setDate(t.getDate()-(t.getDay()+6)%7);return tlYmd(t)};
 const tlPkOf=(per,k)=>per==='y'?k.slice(0,4):per==='m'?k.slice(0,7):per==='w'?tlMon(k):'';
@@ -3738,11 +3740,11 @@ function tlUnitList(CT,unit,exs){
     if(unit==='city'&&isEx(o.ci+' '+o.cn))continue;
     const key=unit==='city'?o.cn+'|'+o.rg+'|'+o.ct:unit==='prov'?o.cn+'|'+o.rg:o.cn,
       label=unit==='city'?(o.ct||o.rg||o.cn):unit==='prov'?(o.rg||o.cn):o.cn,sub=unit==='country'?'':unit==='prov'?(o.cn!==label?o.cn:''):[o.cn,o.rg].filter(x=>x&&x!==label).join(' ');
-    const g=M[key]||(M[key]={label,sub,m:0,d:new Set()});g.m+=o.m;o.d.forEach(d=>g.d.add(d));
+    const g=M[key]||(M[key]={label,sub,isC:unit==='country',m:0,d:new Set()});g.m+=o.m;o.d.forEach(d=>g.d.add(d));
   }
   return Object.values(M).sort((a,b)=>b.d.size-a.d.size);
 }
-const tlUnitRows=(l,hr)=>l.length?l.map((o,i)=>`<div class="row between" style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:nowrap"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${esc(o.label)}${o.sub?` <small class="muted">${esc(o.sub)}</small>`:''}</span><span style="white-space:nowrap">${o.d.size}일 · ${hr(o.m)}</span></div>`).join(''):`<p class="muted">${Object.keys(GEO).length?'이 기간의 방문 기록이 없어요.':'위의 "국가·도시 이름 채우기"를 누르면 통계가 나와요.'}</p>`;
+const tlUnitRows=(l,hr)=>l.length?l.map((o,i)=>`<div class="row between" style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:nowrap"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${o.isC?tlLm(o.label)+' ':''}${esc(o.label)}${o.sub?` <small class="muted">${esc(o.sub)}</small>`:''}</span><span style="white-space:nowrap">${o.d.size}일 · ${hr(o.m)}</span></div>`).join(''):`<p class="muted">${Object.keys(GEO).length?'이 기간의 방문 기록이 없어요.':'위의 "국가·도시 이름 채우기"를 누르면 통계가 나와요.'}</p>`;
 function tlSecTop(){
   const st=TLS.top;tlSecPv(st);const {P,CT}=tlAgg(st),exs=tlExs();
   if(st.unit!=='place'){const l=tlUnitList(CT,st.unit,exs).slice(0,10);return tlSecHead('top',`자주 간 곳 TOP ${l.length}`)+tlUnitRows(l,tlHr)}
