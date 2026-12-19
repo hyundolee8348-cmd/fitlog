@@ -58,6 +58,8 @@ button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 .map.leaflet-container{display:block}
 .leaflet-overlay-pane svg{width:auto;height:auto;max-width:none;max-height:none;display:inline}   /* 전역 svg{width:100%} 규칙이 지도 경로 레이어를 0 크기로 만들어 선이 안 보였다 */
 .map.small{height:240px;min-height:240px;margin-top:10px}
+.map.big{height:74vh;min-height:430px}.map.full{position:fixed;inset:0;height:100vh;min-height:0;z-index:3000;border-radius:0;margin:0}
+.tlLbl{background:rgba(255,255,255,.88);color:#222;border:0;box-shadow:0 0 2px rgba(0,0,0,.4);font-size:11px;font-weight:700;padding:1px 5px}
 .ex{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
 .set{display:grid;grid-template-columns:28px repeat(4,minmax(0,1fr)) 30px 30px;gap:4px;align-items:center;margin-top:4px}
 .set input{width:100%;padding:7px 4px;text-align:center}.set button{padding:7px 0}
@@ -334,6 +336,7 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
   <button data-go="fit"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10"/></svg></span>운동</button>
   <button data-go="invest"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5"/></svg></span>투자</button>
   <button data-go="cert"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11"/></svg></span>공부</button>
+  <button data-go="me"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6 8-6s7 1.5 8 6"/></svg></span>개인</button>
 </nav>
 <main>
   <div id="nav2" class="seg" role="navigation" aria-label="운동 메뉴" hidden><button data-go="fit">요약</button><button data-go="stats">통계</button><button data-go="map">지도</button><button data-go="history">내역</button><button data-go="record">기록</button></div>
@@ -381,15 +384,27 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
       </div>
     </div>
     <div class="card"><h2>저장한 코스</h2><div id="courses"></div></div>
-    <div class="card" id="tlCard"><div class="row between"><h2>구글 타임라인</h2><span class="muted" id="tlCnt"></span></div>
-      <p class="muted">구글맵에서 내보낸 타임라인 파일을 불러오면 날짜별 이동 경로와 방문 장소를 지도에 표시해요. 여러 번 불러오면 기록이 계속 쌓이고, 오래된 기록도 지우지 않아요. 파일은 이 기기에만 저장돼요.</p>
-      <div class="row"><button class="primary" id="tlImport">타임라인 파일 불러오기</button><input type="file" id="tlFile" accept=".json,application/json" hidden><button class="danger" id="tlClear">전체 삭제</button></div>
-      <div class="row" style="margin-top:8px"><button id="tlPrev" aria-label="전날">◀</button><input type="date" id="tlDate" aria-label="날짜"><button id="tlNext" aria-label="다음날">▶</button><button id="tlShow">이 날 보기</button></div>
-      <p id="tlSum" class="muted" role="status"></p><div id="tlList"></div>
-      <h3>평생 기록</h3><div class="row"><button id="tlGeoBtn">국가·도시 이름 채우기</button></div><p class="muted" style="font-size:12px">방문 좌표(약 5km 단위)를 지역 이름 조회용으로 bigdatacloud.net에 보내요. 한 번 조회한 곳은 이 기기에 저장돼 다시 보내지 않아요.</p><div id="tlLife" class="muted">불러온 기록이 없어요.</div>
-      <div class="row" style="margin-top:8px"><select id="tlYear" aria-label="연도"></select><button id="tlYearMap">이 해 전체 경로 지도에 표시</button></div><p class="muted" id="tlProg" role="status"></p>
-      <details><summary>타임라인 파일 내보내는 방법 (아이폰)</summary>
-        <p class="muted">1. 구글맵 앱 → 오른쪽 위 프로필 사진 → <b>설정</b> → <b>개인 콘텐츠</b><br>2. <b>타임라인 데이터 내보내기</b> 선택 → 파일 앱 등에 저장 (Timeline.json)<br>3. 위 "타임라인 파일 불러오기"에서 그 파일을 선택하세요.<br>폰에 남아 있는 기록만 내보내져요. 이전 방식(구글 테이크아웃의 Semantic Location History, Records.json)에서 받은 옛 기록도 같은 방법으로 불러오면 이어서 쌓여요.</p></details>
+  </section>
+  <section class="view" id="v-me">
+    <div class="hchips" id="meTabs" role="tablist" aria-label="개인 메뉴"><button type="button" data-me="trip" aria-pressed="true">여행</button></div>
+    <div id="meTrip">
+      <div class="card"><div class="row between"><h2>여행 지도</h2><div class="row"><button id="tlWorld">기간에 맞추기</button><button id="tlWorldAll">전 세계</button><button id="tFs">크게 보기</button></div></div>
+        <div class="row" style="margin:6px 0"><select id="tlPer" aria-label="집계 기간 종류"><option value="all">전체 기간</option><option value="y">연도별</option><option value="m">월별</option><option value="w">주별</option></select><select id="tlPv" aria-label="집계 기간" hidden></select></div>
+        <div id="tmap" class="map big"></div><button id="tFsX" hidden style="position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:3100" class="primary">닫기 ✕</button>
+        <p class="muted" id="tZoom" style="font-size:12px"></p><p class="muted" id="tlTrips" style="font-size:12px"></p><div id="tlWL"></div></div>
+      <div class="card" id="wishBox"></div>
+      <div class="card" id="tlCard"><div class="row between"><h2>구글 타임라인</h2><span class="muted" id="tlCnt"></span></div>
+        <p class="muted">구글맵에서 내보낸 타임라인 파일을 불러오면 날짜별 이동 경로와 방문 장소를 여행 지도에 표시해요. 여러 번 불러오면 기록이 계속 쌓이고, 오래된 기록도 지우지 않아요. 파일은 이 기기에만 저장돼요.</p>
+        <div class="row"><button class="primary" id="tlImport">타임라인·여행 파일 불러오기</button><input type="file" id="tlFile" accept=".json,application/json" hidden><button class="danger" id="tlClear">전체 삭제</button></div>
+        <div class="row" style="margin-top:8px"><button id="tlPrev" aria-label="전날">◀</button><input type="date" id="tlDate" aria-label="날짜"><button id="tlNext" aria-label="다음날">▶</button><button id="tlShow">이 날 보기</button></div>
+        <p id="tlSum" class="muted" role="status"></p><div id="tlList"></div>
+        <h3>평생 기록</h3><div class="row"><button id="tlGeoBtn">국가·도시 이름 채우기</button></div><p class="muted" style="font-size:12px">방문 좌표(약 5km 단위)를 지역 이름 조회용으로 bigdatacloud.net에 보내요. 한 번 조회한 곳은 이 기기에 저장돼 다시 보내지 않아요.</p>
+        <label class="muted" style="display:block;font-size:12px;margin-top:6px">자주 간 곳에서 뺄 지역 (쉼표로 구분, 지역 이름을 채운 뒤 적용돼요)<input id="tlEx" style="width:100%" placeholder="예: 시흥, 인천, 안양"></label>
+        <div id="tlLife" class="muted">불러온 기록이 없어요.</div>
+        <div class="row" style="margin-top:8px"><select id="tlYear" aria-label="연도"></select></div><p class="muted" id="tlProg" role="status"></p>
+        <details><summary>타임라인 파일 내보내는 방법 (아이폰)</summary>
+          <p class="muted">1. 구글맵 앱 → 오른쪽 위 프로필 사진 → <b>설정</b> → <b>개인 콘텐츠</b><br>2. <b>타임라인 데이터 내보내기</b> 선택 → 파일 앱 등에 저장 (Timeline.json)<br>3. 위 "타임라인·여행 파일 불러오기"에서 그 파일을 선택하세요.<br>폰에 남아 있는 기록만 내보내져요. 이전 방식(구글 테이크아웃의 Semantic Location History, Records.json)에서 받은 옛 기록도 같은 방법으로 불러오면 이어서 쌓여요.</p></details>
+      </div>
     </div>
   </section>
   <section class="view" id="v-history">
@@ -543,6 +558,7 @@ const FORMS={
   cert:{list:'certs',title:'자격증',f:[['name','자격증 이름','text',1],['status','상태','select',0,()=>CSTAT],['exam','시험일','date'],['goal','목표 공부 시간','number'],['expire','유효기간 (취득 후)','date'],['memo','메모','area']]},
   clog:{list:'clogs',title:'공부 기록',f:[['date','날짜','date',1],['cert','과목·자격증','select',0,()=>[['','일반 공부'],...db.certs.map(c=>[c.id,c.name])]],['min','공부 시간 (분)','number',1],['memo','범위·메모','area']]},
   event:{list:'events',title:'일정',f:[['date','날짜','date',1],['time','시작 시각 (비우면 종일)','time'],['title','일정','text',1],['place','장소','text'],['memo','메모','area']]},
+  wish:{list:'wishes',title:'가고 싶은 곳',f:[['name','가고 싶은 곳','text',1],['place','나라·도시','text'],['when','가고 싶은 시기','text'],['memo','메모 (하고 싶은 것, 가보고 싶은 이유)','area']]},
   qcard:{list:'qcards',title:'문제 카드',f:[['deck','과목','text',1],['topic','주제 (단원)','text'],['q','문제','area',1],['a','정답','area',1],['wrong','오답 보기 (한 줄에 하나, 비워도 됨)','area'],['theory','이론·해설','area']]},
 };
 const choose=l=>l.map(x=>[x,x]);
@@ -563,6 +579,7 @@ function cleanLife(d){
         if(req&&type!=='number'&&!o[key])return null;
       }
       if(k==='word')o.known=!!x.known;
+      if(k==='wish')o.done=!!x.done;
       if(k==='event'){o.src=['me','ics','google'].includes(x.src)?x.src:'me';o.ext=str(x.ext,200)}
       return o;
     }).filter(Boolean);
@@ -608,7 +625,7 @@ function toast(msg,undo){
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function applyTheme(){document.documentElement.dataset.theme=db.settings.theme;$$('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===db.settings.theme))}
 $('#gear').onclick=()=>go('settings');
-const PAGE={home:'요약',invest:'투자',english:'영어공부',cert:'공부',settings:'설정'};
+const PAGE={me:'개인',home:'요약',invest:'투자',english:'영어공부',cert:'공부',settings:'설정'};
 function setHeader(){
   const d=new Date(),name=db.profile.name;
   $('#htitle').textContent=PAGE[current]||'운동';
@@ -641,7 +658,7 @@ function go(v){
   if(current==='map'){initMap();renderCourses();setTimeout(()=>map&&map.invalidateSize(),50)}
   scrollTo(0,0);
 }
-const TITLES=['home','fit','invest','english','cert','record','map','history','stats','settings'];
+const TITLES=['me','home','fit','invest','english','cert','record','map','history','stats','settings'];
 // 날짜를 눌러 걸린 필터가 남아 새 기록이 숨지 않도록 초기화
 const clearFilters=()=>{['#fType','#fFrom','#fTo','#fText'].forEach(x=>$(x).value='');shown=50};
 $('#nav').onclick=$('#nav2').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go==='history')clearFilters();go(b.dataset.go)};
@@ -3202,7 +3219,7 @@ function renderHome(){
 }
 function tdAdd(){const i=$('#tdIn'),v=(i?.value||'').trim();if(!v)return i?.focus();commit(()=>{db.todos=db.todos||[];db.todos.push({id:uid(),text:v.slice(0,100),done:false})});$('#tdIn')?.focus({preventScroll:true})}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tdIn'){e.preventDefault();tdAdd()}});
-const RENDER={invest:renderInvest,cert:renderCert};
+const RENDER={invest:renderInvest,cert:renderCert,me:renderMe};
 $('#v-home').onclick=e=>{
   const td=e.target.closest('[data-tdadd],[data-tdtog],[data-tddel],[data-tdhide],[data-chreset],[data-chgo],[data-chout],[data-chwdel],[data-tdhold],[data-tdrest],[data-tdup],[data-tddn],[data-tdedit],[data-evdone]');
   if(td){const d=td.dataset;
@@ -3479,7 +3496,7 @@ else F=blank('run');
 restoreWatch();
 /* 구글 타임라인 가져오기 */
 const TLK='fitlog.tl';
-let tlLayer=null;
+let tlLayer=null,tmap=null,tlSc=null;
 const tlDkey=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const tlHm=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const tlGeo=v=>{if(typeof v!=='string')return null;const m=/(-?\d+(?:\.\d+)?)\s*°?\s*,\s*(-?\d+(?:\.\d+)?)/.exec(v);return m?[+m[1],+m[2]]:null};
@@ -3519,7 +3536,7 @@ function tlParse(j){
 }
 const tlSz=d=>d.p.reduce((t,g)=>t+g.length,0)+d.v.length+d.a.length;
 const tlKm=d=>d.a.length?d.a.reduce((t,a)=>t+a[1],0):d.p.reduce((t,g)=>t+g.reduce((u,q,i)=>i?u+tlHav(g[i-1],q)/1000:u,0),0);
-let TLI={},TLMEM={},GEO={};
+let TLI={},TLMEM={},GEO={},TRIPS=[];
 const TLDB=new Promise(res=>{try{const r=indexedDB.open('fitlog-tl',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
 const tlIO=(mode,fn)=>TLDB.then(db=>db?new Promise((ok,no)=>{let out;const t=db.transaction('d',mode),st=t.objectStore('d');try{out=fn(st)}catch(e){return no(e)}t.oncomplete=()=>ok(out&&out.result);t.onerror=t.onabort=()=>no(t.error)}):null);
 const tlGet=k=>TLDB.then(db=>db?tlIO('readonly',s=>s.get(k)):TLMEM[k]);
@@ -3541,14 +3558,15 @@ async function tlStore(r){
   put._idx=TLI;await tlPut(put);return n;
 }
 async function tlInit(){
-  try{const ix=await tlGet('_idx');if(ix&&typeof ix==='object')TLI=ix;const gx=await tlGet('_geo');if(gx&&typeof gx==='object')GEO=gx;
+  try{const ix=await tlGet('_idx');if(ix&&typeof ix==='object')TLI=ix;const gx=await tlGet('_geo');if(gx&&typeof gx==='object')GEO=gx;const tx=await tlGet('_trips');if(Array.isArray(tx))TRIPS=tx;
     const old=store.get(TLK);   // 예전 버전(localStorage) 데이터 이전
     if(old&&typeof old==='object'&&!Array.isArray(old)){const put={};for(const k in old){const d=old[k];if(!d||!Array.isArray(d.p))continue;d.v=d.v||[];d.a=d.a||[];TLI[k]=tlIdx(d);put['d'+k]=d}put._idx=TLI;await tlPut(put);store.del(TLK)}
   }catch(e){}
-  tlHead();tlLife();const ks=tlDays();if(ks.length&&!$('#tlDate').value)$('#tlDate').value=ks.at(-1);
+  tlHead();tlLife();tlTripsHead();const ks=tlDays();if(ks.length&&!$('#tlDate').value)$('#tlDate').value=ks.at(-1);
+  if(current==='me')tlWorld(true);
 }
 const tlGk=(a,b)=>(Math.round(a*20)/20).toFixed(2)+','+(Math.round(b*20)/20).toFixed(2);
-const tlGn=(a,b)=>{const g=GEO[tlGk(a,b)];return g?[g[1],g[2]].filter(Boolean).join(' '):''};
+const tlGn=(a,b)=>{const g=GEO[tlGk(a,b)];return g?[g[1]==='대한민국'?'':g[1],g[2],g[3]].filter(Boolean).join(' '):''};
 let geoBusy=false;
 async function tlGeoRun(){
   if(geoBusy)return;const cells=new Map();
@@ -3567,33 +3585,126 @@ async function tlGeoRun(){
   await tlPut({_geo:GEO});
   const left=todo.filter(g=>!GEO[g]).length;
   pr.textContent=left?`${todo.length-left}곳 완료, ${left}곳은 조회하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.`:`${todo.length}곳의 국가·도시 이름을 채웠어요.`;
-  tlLife();
+  tlLife();if(tmap&&tlSc)tlWorld(false);
 }
+function tlTripsHead(){$('#tlTrips').textContent=TRIPS.length?`여행 일정 ${TRIPS.length}건 저장됨 (항공·숙소)`:'';}
+const tlInP=k=>{const per=$('#tlPer').value;if(per==='all')return true;const v=$('#tlPv').value;if(!v)return true;
+  if(per==='y')return k.slice(0,4)===v;if(per==='m')return k.slice(0,7)===v;
+  const [y,m,d]=k.split('-').map(Number),t=new Date(y,m-1,d);t.setDate(t.getDate()-(t.getDay()+6)%7);return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`===v};
+const tlKr=(la,ln)=>la>=33&&la<=38.7&&ln>=124.5&&ln<=132;
+function tlArc(a,b,n=40){const r=Math.PI/180,A=[a[0]*r,a[1]*r],B=[b[0]*r,b[1]*r],d=2*Math.asin(Math.sqrt(Math.sin((B[0]-A[0])/2)**2+Math.cos(A[0])*Math.cos(B[0])*Math.sin((B[1]-A[1])/2)**2));
+  if(!d)return[a,b];const out=[];for(let i=0;i<=n;i++){const f=i/n,x=Math.sin((1-f)*d)/Math.sin(d),y=Math.sin(f*d)/Math.sin(d),X=x*Math.cos(A[0])*Math.cos(A[1])+y*Math.cos(B[0])*Math.cos(B[1]),Y=x*Math.cos(A[0])*Math.sin(A[1])+y*Math.cos(B[0])*Math.sin(B[1]),Z=x*Math.sin(A[0])+y*Math.sin(B[0]);out.push([Math.atan2(Z,Math.hypot(X,Y))/r,Math.atan2(Y,X)/r])}return out}
+/* ---- 여행 지도 (개인 탭): 확대 정도에 따라 국가 → 도시 → 장소 → 이동 경로 순으로 보여줘요 ---- */
+function initTMap(){
+  if(tmap)return true;
+  if(!window.L){$('#tmap').textContent='지도를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요.';return false}
+  tmap=L.map('tmap',{worldCopyJump:true,minZoom:2,preferCanvas:true}).setView([22,30],2);tileLayer().addTo(tmap);tlLayer=L.layerGroup().addTo(tmap);
+  let t=null;tmap.on('zoomend moveend',()=>{clearTimeout(t);t=setTimeout(tlRender,120)});
+  return true;
+}
+function tlCountry(la,ln,g){return g?g[1]:tlKr(la,ln)?'대한민국':'기타 해외'}
+function tlSceneBuild(){
+  const ks=tlDays().filter(tlInP),trips=TRIPS.filter(t=>tlInP(t.d)),C={},T={},P={};
+  for(const k of ks)for(const v of TLI[k].v){
+    const g=GEO[tlGk(v[0],v[1])],cn=tlCountry(v[0],v[1],g),ci=g?[g[2],g[3]].filter(Boolean).join(' ')||cn:'',kr=tlKr(v[0],v[1]);
+    const c=C[cn]||(C[cn]={nm:cn,d:new Set(),n:0,best:{},kr});c.d.add(k);c.n++;const ck=v[0].toFixed(1)+','+v[1].toFixed(1);(c.best[ck]||(c.best[ck]={la:v[0],ln:v[1],n:0})).n++;
+    const tk=cn+'|'+(ci||ck),t=T[tk]||(T[tk]={nm:ci?(cn==='대한민국'?ci:cn+' '+ci):cn+' ('+ck+')',d:new Set(),n:0,la:0,ln:0,kr});t.d.add(k);t.n++;t.la+=v[0];t.ln+=v[1];
+    const pk=v[0].toFixed(3)+','+v[1].toFixed(3),pp=P[pk]||(P[pk]={la:v[0],ln:v[1],d:new Set(),m:0,nm:v[3]||'',kr});pp.d.add(k);pp.m+=v[2];if(v[3])pp.nm=v[3]}
+  const countries=Object.values(C).map(c=>{const b=Object.values(c.best).sort((a,b)=>b.n-a.n)[0];return{...c,la:b.la,ln:b.ln}}).sort((a,b)=>b.d.size-a.d.size);
+  const cities=Object.values(T).map(t=>({...t,la:t.la/t.n,ln:t.ln/t.n})).sort((a,b)=>b.d.size-a.d.size);
+  tlSc={ks,trips,countries,cities,places:Object.values(P),paths:null,loading:false};
+}
+async function tlLoadPaths(){
+  const sc=tlSc;if(!sc||sc.paths||sc.loading)return;sc.loading=true;const out=[],pr=$('#tlProg');
+  for(let i=0;i<sc.ks.length;i++){const d=await tlGet('d'+sc.ks[i]);
+    if(d)for(const g of d.p){if(g.length<2)continue;let a=90,b=180,c=-90,e=-180;for(const q of g){if(q[0]<a)a=q[0];if(q[0]>c)c=q[0];if(q[1]<b)b=q[1];if(q[1]>e)e=q[1]}out.push({bb:[a,b,c,e],pts:g.map(q=>[q[0],q[1]])})}
+    if(i%20===0){pr.textContent=`이동 경로 불러오는 중… ${i+1}/${sc.ks.length}일`;await new Promise(r=>setTimeout(r))}}
+  pr.textContent='';sc.paths=out;sc.loading=false;if(tlSc===sc)tlRender();
+}
+function tlRender(){
+  if(!tmap||!tlSc||!tlLayer)return;
+  const sc=tlSc,z=tmap.getZoom(),B=tmap.getBounds().pad(.25),inB=(la,ln)=>la>=B.getSouth()&&la<=B.getNorth()&&ln>=B.getWest()&&ln<=B.getEast();
+  tlLayer.clearLayers();
+  const dot=(la,ln,r,col,txt,perm)=>{const m=L.circleMarker([la,ln],{radius:r,color:'#fff',weight:1.5,fillColor:col,fillOpacity:.85});if(txt)m.bindTooltip(txt,perm?{permanent:true,direction:'top',offset:[0,-r],className:'tlLbl'}:{});m.addTo(tlLayer)};
+  const lvl=z<=4?'country':z<=8?'city':'place';
+  $('#tZoom').textContent=lvl==='country'?'지금은 나라만 표시해요. 지도를 확대하면 도시, 더 확대하면 장소와 이동 경로가 나와요.':lvl==='city'?'도시 단위로 표시 중이에요. 더 확대하면 방문 장소가, 그 이상 확대하면 이동 경로가 나와요.':z<11?'방문 장소를 표시 중이에요. 더 확대하면 이동 경로가 나와요.':'방문 장소와 이동 경로를 표시 중이에요.';
+  // 항공(어느 단계에서나) — 숙소·여행은 도시 단계부터
+  for(const t of sc.trips){
+    if(t.t==='flight'&&t.a&&t.b){const arc=tlArc(t.a,t.b);L.polyline(arc,{color:'#e08a00',weight:2.5,dashArray:'6 6'}).bindTooltip(`✈ ${t.d} ${t.n}`).addTo(tlLayer);
+      [t.a,t.b].forEach(q=>dot(q[0],q[1],5,'#e08a00',z>=5?q[2]:'',false))}
+    else if(t.p&&z>=5)dot(t.p[0],t.p[1],9,'#7b3fb3',`${t.t==='hotel'?'🏨':'🧳'} ${t.n} · ${t.d}${t.e?' ~ '+t.e:''}`,z>=8)}
+  if(lvl==='country'){for(const c of sc.countries)dot(c.la,c.ln,Math.min(18,7+Math.sqrt(c.d.size)),c.kr?'#2f6fd0':'#c62828',`${c.nm} ${c.d.size}일`,true)}
+  else if(lvl==='city'){sc.cities.forEach((t,i)=>{if(inB(t.la,t.ln))dot(t.la,t.ln,Math.min(15,5+Math.sqrt(t.d.size)),t.kr?'#2f6fd0':'#c62828',`${t.nm} ${t.d.size}일`,i<30||!t.kr)})}
+  else{
+    if(z>=11){if(!sc.paths)tlLoadPaths();else{const step=z>=13?1:z>=12?2:4;for(const g of sc.paths){const b=g.bb;if(b[2]<B.getSouth()||b[0]>B.getNorth()||b[3]<B.getWest()||b[1]>B.getEast())continue;
+      const pts=step>1?g.pts.filter((_,i)=>i%step===0||i===g.pts.length-1):g.pts;L.polyline(pts,{color:'#2f6fd0',weight:z>=13?4:3,opacity:.55,interactive:false}).addTo(tlLayer)}}}
+    let n=0;for(const p of sc.places){if(n>800)break;if(inB(p.la,p.ln)){n++;dot(p.la,p.ln,Math.min(11,4+Math.sqrt(p.d.size)),p.kr?'#c62828':'#c62828',`${p.nm?p.nm+' · ':''}${p.d.size}일 · ${p.m>=60?Math.floor(p.m/60)+'시간':p.m+'분'}`,false)}}}
+}
+async function tlWorld(fit=true){
+  if(!initTMap())return;tlSceneBuild();const sc=tlSc;
+  const rows=[];
+  for(const c of sc.countries.filter(c=>!c.kr)){const ds=[...c.d].sort();rows.push(`🌍 ${c.nm} · ${c.d.size}일 (${ds[0].slice(2)}${ds.length>1?' ~ '+ds.at(-1).slice(2):''})`)}
+  for(const t of sc.trips)rows.push(t.t==='flight'?`✈ ${t.d.slice(2)} ${t.n}`:`${t.t==='hotel'?'🏨':'🧳'} ${t.d.slice(2)}${t.e?' ~ '+t.e.slice(2):''} ${t.n}${t.c?' · '+t.c:''}`);
+  $('#tlWL').innerHTML=`<p class="muted"><span style="color:#2f6fd0">●</span> 국내 <span style="color:#c62828">●</span> 해외 <span style="color:#7b3fb3">●</span> 숙소·여행 <span style="color:#e08a00">- -</span> 항공 · ${sc.countries.length?sc.countries.length+'개 나라 · ':''}장소 ${sc.cities.length}곳</p>`+(rows.length?`<div style="font-size:13px">${rows.map(x=>`<div style="padding:3px 0;border-bottom:1px solid var(--line)">${esc(x)}</div>`).join('')}</div>`:'<p class="muted">이 기간에는 해외 기록이 없어요.</p>');
+  const all=[...sc.countries.map(c=>[c.la,c.ln]),...sc.trips.flatMap(t=>t.t==='flight'&&t.a&&t.b?[t.a,t.b]:t.p?[t.p]:[])];
+  tmap.invalidateSize();
+  if(fit&&all.length)tmap.fitBounds(all,{padding:[30,30],maxZoom:6});
+  tlRender();
+}
+function tlWorldAll(){if(!initTMap())return;tmap.invalidateSize();tmap.setView([22,30],2)}
+function renderWish(){
+  const l=[...db.wishes].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
+  $('#wishBox').innerHTML=`${head('가고 싶은 곳','wish')}${db.wishes.length?`<p class="muted">가고 싶음 ${db.wishes.filter(w=>!w.done).length} · 다녀옴 ${db.wishes.filter(w=>w.done).length}</p>`:''}${listing('wish',l,w=>`<div class="wordrow${w.done?' known':''}"><button class="check" data-wdone="${w.id}" aria-pressed="${!!w.done}" aria-label="${esc(w.name)} 다녀옴 표시">${w.done?'✓':''}</button>${line('wish',w.id,esc(w.name),[w.place,w.when,w.memo].filter(Boolean).map(esc).join(' · '))}<button data-wmap="${esc((w.place+' '+w.name).trim())}" aria-label="${esc(w.name)} 지도에서 보기">📍</button></div>`,'가고 싶은 곳을 추가하면 여기에 쌓여요. 체크하면 다녀온 곳으로 표시돼요.')}`;
+}
+$('#v-me').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.add==='wish')return openForm('wish','');
+  if(b.dataset.edit==='wish')return openForm('wish',b.dataset.id);
+  if(b.dataset.wdone)return commit(()=>{const w=db.wishes.find(x=>x.id===b.dataset.wdone);if(w)w.done=!w.done});
+  if(b.dataset.wmap)return void window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.dataset.wmap),'_blank','noopener');
+  if(b.dataset.all==='wish'){allShown.wish=!allShown.wish;return renderWish()}
+});
+function renderMe(){renderWish();if(!initTMap())return;setTimeout(()=>{tmap.invalidateSize();tlWorld(true)},60)}
+function tlFs(on){const m=$('#tmap');m.classList.toggle('full',on);$('#tFsX').hidden=!on;document.body.style.overflow=on?'hidden':'';tmap&&setTimeout(()=>tmap.invalidateSize(),50)}
 function tlHead(){const k=tlDays();$('#tlCnt').textContent=k.length?`${k.length}일 · ${k[0]} ~ ${k.at(-1)}`:'가져온 데이터 없음'}
 function tlLife(){
   const ks=tlDays(),box=$('#tlLife'),sel=$('#tlYear'),keep=sel.value;
   if(!ks.length){box.textContent='불러온 기록이 없어요.';sel.innerHTML='';return}
   const Y={},P={},CN={},CT={};let tk=0,tv=0;
+  const per=$('#tlPer').value,wk=k=>{const [y,m,d]=k.split('-').map(Number),t=new Date(y,m-1,d),w=(t.getDay()+6)%7;t.setDate(t.getDate()-w);return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`};
+  const pk=k=>per==='y'?k.slice(0,4):per==='m'?k.slice(0,7):per==='w'?wk(k):'';
+  const pvs=per==='all'?[]:[...new Set(ks.map(pk))].sort().reverse(),pvEl=$('#tlPv'),pvKeep=pvEl.value;
+  pvEl.hidden=per==='all';pvEl.innerHTML=pvs.map(v=>{const l=per==='y'?v+'년':per==='m'?v.replace('-','년 ')+'월':(()=>{const a=new Date(v+'T00:00:00'),b=new Date(a);b.setDate(b.getDate()+6);return `${a.getMonth()+1}/${a.getDate()} ~ ${b.getMonth()+1}/${b.getDate()} (${a.getFullYear()})`})();return `<option value="${v}">${l}</option>`}).join('');
+  if(pvs.length)pvEl.value=pvs.includes(pvKeep)?pvKeep:pvs[0];
+  const inP=k=>per==='all'||pk(k)===pvEl.value;
+  const exs=($('#tlEx').value||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean),isEx=t=>exs.some(x=>t.includes(x));
   for(const k of ks){const y=k.slice(0,4),i=TLI[k];(Y[y]||(Y[y]={d:0,k:0,n:0,m:{}}));const o=Y[y];o.d++;o.k+=i.k;o.n+=i.n;const mo=k.slice(5,7);o.m[mo]=(o.m[mo]||0)+i.k;tk+=i.k;tv+=i.n;
-    for(const v of i.v){const gk=tlGk(v[0],v[1]),G=GEO[gk];if(G){const cn=G[1],ci=[G[2],G[3]].filter(Boolean).join(' ')||cn;(CN[cn]||(CN[cn]={n:0,d:new Set()})).n++;CN[cn].d.add(k);const cc=cn+'|'+ci,o2=CT[cc]||(CT[cc]={cn,ci,n:0,m:0,d:new Set()});o2.n++;o2.m+=v[2];o2.d.add(k)}const q=v[0].toFixed(3)+','+v[1].toFixed(3),c=P[q]||(P[q]={n:0,m:0,lat:v[0],lng:v[1],nm:{}});c.n++;c.m+=v[2];if(v[3])c.nm[v[3]]=(c.nm[v[3]]||0)+1}}
-  const ys=Object.keys(Y).sort().reverse(),top=Object.values(P).sort((a,b)=>b.n-a.n).slice(0,10);
+    if(inP(k))for(const v of i.v){const gk=tlGk(v[0],v[1]),G=GEO[gk];if(G){const cn=G[1],ci=[G[2],G[3]].filter(Boolean).join(' ')||cn;(CN[cn]||(CN[cn]={d:new Set()})).d.add(k);const cc=cn+'|'+ci,o2=CT[cc]||(CT[cc]={cn,ci,n:0,m:0,d:new Set()});o2.n++;o2.m+=v[2];o2.d.add(k)}const q=v[0].toFixed(3)+','+v[1].toFixed(3),c=P[q]||(P[q]={n:0,m:0,lat:v[0],lng:v[1],nm:{}});c.n++;c.m+=v[2];if(v[3])c.nm[v[3]]=(c.nm[v[3]]||0)+1}}
+  const ys=Object.keys(Y).sort().reverse(),top=Object.values(P).filter(c=>{const gn=tlGn(c.lat,c.lng),nm=Object.keys(c.nm).join(' ');return !isEx(gn+' '+nm)}).sort((a,b)=>b.n-a.n).slice(0,10);
   sel.innerHTML=ys.map(y=>`<option value="${y}">${y}년</option>`).join('');sel.value=ys.includes(keep)?keep:ys[0];
   const hr=m=>m>=60?`${Math.floor(m/60)}시간${m%60?' '+m%60+'분':''}`:`${m}분`;
   const cy=sel.value,mx=Math.max(1,...Object.values(Y[cy].m));
   box.innerHTML=`<p><b>${ks[0]} ~ ${ks.at(-1)}</b> · 기록 ${ks.length}일 · 총 이동 ${Math.round(tk).toLocaleString('ko-KR')} km · 방문 ${tv.toLocaleString('ko-KR')}회</p>
   <div class="tw"><table class="asum" style="min-width:0;width:100%"><thead><tr><th>연도</th><th>기록일</th><th>이동 km</th><th>방문</th></tr></thead><tbody>${ys.map(y=>`<tr><td>${y}</td><td>${Y[y].d}</td><td>${Math.round(Y[y].k).toLocaleString('ko-KR')}</td><td>${Y[y].n}</td></tr>`).join('')}</tbody></table></div>
   <h4 style="margin:10px 0 4px">${cy}년 월별 이동 거리</h4>${Array.from({length:12},(_,i)=>{const m=pad(i+1),v=Y[cy].m[m]||0;return `<div style="display:grid;grid-template-columns:34px 1fr 64px;gap:6px;align-items:center;font-size:12px"><span>${i+1}월</span><span style="background:var(--line);border-radius:3px;height:8px"><i style="display:block;height:100%;width:${(v/mx*100).toFixed(1)}%;background:var(--accent,#8a5a14);border-radius:3px"></i></span><span style="text-align:right">${Math.round(v).toLocaleString('ko-KR')} km</span></div>`}).join('')}
-  <h4 style="margin:10px 0 4px">자주 간 곳 TOP ${top.length}</h4>${top.map((c,i)=>{const nm=Object.entries(c.nm).sort((a,b)=>b[1]-a[1])[0],gn=tlGn(c.lat,c.lng);return `<div class="row between tlTop" role="button" tabindex="0" data-ll="${c.lat},${c.lng}" style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer"><span>${i+1}. ${esc(nm?nm[0]:gn||c.lat.toFixed(4)+', '+c.lng.toFixed(4))}${nm&&gn?` <small class="muted">${esc(gn)}</small>`:''}</span><span>${c.n}회 · ${hr(c.m)}</span></div>`}).join('')}${tlGeoHtml(CN,CT)}`;
+  <h4 style="margin:10px 0 4px">자주 간 곳 TOP ${top.length}${per==='all'?'':' <small class="muted">· '+esc($('#tlPv').selectedOptions[0]?.textContent||'')+'</small>'}</h4>${top.length?'':'<p class="muted">이 기간의 방문 기록이 없어요.</p>'}${top.map((c,i)=>{const nm=Object.entries(c.nm).sort((a,b)=>b[1]-a[1])[0],gn=tlGn(c.lat,c.lng);return `<div class="row between tlTop" role="button" tabindex="0" data-ll="${c.lat},${c.lng}" style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer"><span>${i+1}. ${esc(nm?nm[0]:gn||c.lat.toFixed(4)+', '+c.lng.toFixed(4))}${nm&&gn?` <small class="muted">${esc(gn)}</small>`:''}</span><span>${c.n}회 · ${hr(c.m)}</span></div>`}).join('')}${tlGeoHtml(CN,CT,isEx)}`;
 }
-function tlGeoHtml(CN,CT){
-  const cn=Object.entries(CN).sort((a,b)=>b[1].d.size-a[1].d.size),ct=Object.values(CT).sort((a,b)=>b.d.size-a.d.size).slice(0,15);
+function tlRanges(set){
+  const ds=[...set].sort(),out=[];let a=null,b=null;
+  const nx=d=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+1);return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`};
+  for(const d of ds){if(a&&nx(b)===d)b=d;else{if(a)out.push([a,b]);a=b=d}}
+  if(a)out.push([a,b]);return out;
+}
+function tlGeoHtml(CN,CT,isEx){
+  const cn=Object.entries(CN).sort((a,b)=>b[1].d.size-a[1].d.size),ct=Object.values(CT).filter(o=>!isEx(o.ci+' '+o.cn)).sort((a,b)=>b.d.size-a.d.size).slice(0,15);
   if(!cn.length)return '<p class="muted" style="margin-top:10px">위의 "국가·도시 이름 채우기"를 누르면 국가별·도시별 방문 통계가 여기에 나와요.</p>';
-  const hr=m=>m>=60?`${Math.floor(m/60)}시간`:`${m}분`;
-  return `<h4 style="margin:10px 0 4px">국가별 (방문한 날 수)</h4>${cn.map(([n,o])=>`<div class="row between" style="font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${esc(n)}</span><span>${o.d.size}일 · 방문 ${o.n}회</span></div>`).join('')}
+  const hr=m=>m>=60?`${Math.floor(m/60)}시간`:`${m}분`,f=d=>d.slice(2).replace(/-/g,'.');
+  const rng=o=>tlRanges(o.d).map(([a,b])=>a===b?f(a):`${f(a)}~${b.slice(5).replace('-','.')}`);
+  return `<h4 style="margin:10px 0 4px">국가별 (방문한 날짜)</h4>${cn.map(([n,o])=>{const r=rng(o);return `<details style="border-bottom:1px solid var(--line);padding:3px 0"><summary style="font-size:13px;cursor:pointer"><b>${esc(n)}</b> · ${o.d.size}일 <small class="muted">${esc(r.length>1?r.length+'구간':r[0]||'')}</small></summary><p class="muted" style="font-size:12px;line-height:1.7;margin:4px 0">${r.map(esc).join(' · ')}</p></details>`}).join('')}
   <h4 style="margin:10px 0 4px">도시·지역별 TOP ${ct.length}</h4>${ct.map(o=>`<div class="row between" style="font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${esc(o.ci)}${cn.length>1?` <small class="muted">${esc(o.cn)}</small>`:''}</span><span>${o.d.size}일 · ${hr(o.m)}</span></div>`).join('')}`;
 }
-$('#tlLife').addEventListener('click',e=>{const r=e.target.closest('.tlTop');if(!r)return;const [a,b]=r.dataset.ll.split(',').map(Number);if(!initMap())return toast('지도를 불러오지 못했어요.');
-  if(!tlLayer)tlLayer=L.layerGroup().addTo(map);tlLayer.clearLayers();L.circleMarker([a,b],{radius:9,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(r.textContent.slice(0,40)).addTo(tlLayer);map.setView([a,b],15);scrollTo(0,0)});
+$('#tlLife').addEventListener('click',e=>{const r=e.target.closest('.tlTop');if(!r)return;const [a,b]=r.dataset.ll.split(',').map(Number);if(!initTMap())return toast('지도를 불러오지 못했어요.');
+  tlSc=null;tlLayer.clearLayers();L.circleMarker([a,b],{radius:9,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(r.textContent.slice(0,40)).addTo(tlLayer);tmap.setView([a,b],15);$('#tmap').scrollIntoView({block:'center'})});
 async function tlShow(key){
   const sum=$('#tlSum'),list=$('#tlList');list.innerHTML='';
   const d=TLI[key]?await tlGet('d'+key):null;
@@ -3601,26 +3712,15 @@ async function tlShow(key){
   const km=tlKm(d);sum.textContent=`${key} · 이동 ${km.toFixed(1)} km · 방문 ${d.v.length}곳 · 경로 ${d.p.reduce((t,g)=>t+g.length,0)}점`;
   const rows=[...d.v.map(v=>[v[2]*60000,`📍 ${tlHm(v[2]*60000)}–${tlHm(v[3]*60000)} ${v[4]?v[4]+' · ':tlGn(v[0],v[1])?tlGn(v[0],v[1])+' · ':''}${Math.max(1,v[3]-v[2])}분 머묾`]),...d.a.filter(a=>a[1]>=.05).map(a=>[a[2]*60000,`➡ ${tlHm(a[2]*60000)}–${tlHm(a[3]*60000)} ${a[0]} ${a[1].toFixed(1)} km`])].sort((a,b)=>a[0]-b[0]);
   rows.forEach(r=>{const x=document.createElement('div');x.style.cssText='padding:4px 0;border-bottom:1px solid var(--line);font-size:13px';x.textContent=r[1];list.append(x)});
-  if(!initMap())return;
-  if(!tlLayer)tlLayer=L.layerGroup().addTo(map);tlLayer.clearLayers();
+  if(!initTMap())return;
+  tlSc=null;tlLayer.clearLayers();tmap.invalidateSize();
   const all=[];
   d.p.forEach(g=>{const ll=g.map(q=>[q[0],q[1]]);all.push(...ll);L.polyline(ll,{color:'#2f6fd0',weight:4,opacity:.85}).addTo(tlLayer)});
   d.v.forEach(v=>{all.push([v[0],v[1]]);L.circleMarker([v[0],v[1]],{radius:7,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(`${tlHm(v[2]*60000)}–${tlHm(v[3]*60000)}${v[4]?' '+v[4]:''}`).addTo(tlLayer)});
-  if(all.length)map.fitBounds(all,{padding:[30,30],maxZoom:17});
+  if(all.length)tmap.fitBounds(all,{padding:[30,30],maxZoom:17});
+  $('#tZoom').textContent='하루 기록을 표시 중이에요. 기간에 맞추기 버튼을 누르면 기간 전체 보기로 돌아가요.';$('#tmap').scrollIntoView({block:'center'});
 }
 let tlBusy=false;
-async function tlYearMap(){
-  const y=$('#tlYear').value,ks=tlDays().filter(k=>k.startsWith(y)),pr=$('#tlProg');
-  if(!ks.length||tlBusy)return;if(!initMap())return toast('지도를 불러오지 못했어요.');
-  tlBusy=true;if(!tlLayer)tlLayer=L.layerGroup().addTo(map);tlLayer.clearLayers();
-  const all=[];let np=0;
-  try{for(let i=0;i<ks.length;i++){
-    const d=await tlGet('d'+ks[i]);if(d)for(const g of d.p){if(g.length>1){const ll=g.map(q=>[q[0],q[1]]);L.polyline(ll,{color:'#2f6fd0',weight:2,opacity:.4,interactive:false}).addTo(tlLayer);all.push(ll[0],ll.at(-1));np++}}
-    if(i%10===0){pr.textContent=`${y}년 경로 그리는 중… ${i+1}/${ks.length}일`;await new Promise(r=>setTimeout(r))}}
-  }finally{tlBusy=false}
-  pr.textContent=`${y}년 ${ks.length}일 · 경로 ${np}개를 지도에 표시했어요.`;
-  if(all.length)map.fitBounds(all,{padding:[30,30]});scrollTo(0,0);
-}
 function tlGo(key){if(key)$('#tlDate').value=key;tlShow($('#tlDate').value)}
 function tlStep(n){const ks=tlDays(),cur=$('#tlDate').value;if(!ks.length)return;let i=n>0?ks.findIndex(k=>k>cur):ks.map((k,i)=>k<cur?i:-1).filter(i=>i>=0).pop();if(i===undefined||i<0)return toast(n>0?'다음 기록이 없어요.':'이전 기록이 없어요.');tlGo(ks[i])}
 $('#tlImport').onclick=()=>$('#tlFile').click();
@@ -3628,19 +3728,23 @@ $('#tlFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.size>300e6)return toast('파일이 너무 커요. (300MB 이하)');
   try{
-    const r=tlParse(JSON.parse(await f.text()));
+    const J=JSON.parse(await f.text());
+    if(J&&Array.isArray(J.fitlogTrips)){const ok=J.fitlogTrips.filter(t=>t&&/^\d{4}-\d{2}-\d{2}$/.test(t.d||'')).map(t=>({id:str(t.id,20)||uid(),t:['flight','hotel','trip'].includes(t.t)?t.t:'trip',d:t.d,e:/^\d{4}-\d{2}-\d{2}$/.test(t.e||'')?t.e:'',n:str(t.n,80),c:str(t.c,60),p:Array.isArray(t.p)&&t.p.length>=2&&Number.isFinite(+t.p[0])&&Number.isFinite(+t.p[1])?[+t.p[0],+t.p[1]]:null,a:Array.isArray(t.a)&&Number.isFinite(+t.a[0])?[+t.a[0],+t.a[1],str(t.a[2],30)]:null,b:Array.isArray(t.b)&&Number.isFinite(+t.b[0])?[+t.b[0],+t.b[1],str(t.b[2],30)]:null}));
+      const by=new Map(TRIPS.map(t=>[t.id,t]));ok.forEach(t=>by.set(t.id,t));TRIPS=[...by.values()].sort((a,b)=>a.d<b.d?-1:1);await tlPut({_trips:TRIPS});tlTripsHead();return toast(`여행 일정 ${ok.length}건을 불러왔어요.`)}
+    const r=tlParse(J);
     if(!r)return toast('타임라인 형식이 아니에요. 구글맵에서 내보낸 Timeline.json을 선택하세요.');
     const n=await tlStore(r);
     if(!n)return toast('새로 추가된 기록이 없어요. (이미 불러온 날짜예요)');
     toast(`${n}일치 기록을 불러왔어요. 지금까지 총 ${tlDays().length}일.`);
-    tlHead();tlLife();tlGo(tlDays().at(-1));
+    tlHead();tlLife();$('#tlDate').value=tlDays().at(-1);tlWorld(true);
   }catch(err){toast('파일을 읽지 못했어요. 올바른 JSON 파일인지, 너무 크지 않은지 확인하세요.')}
 };
 $('#tlShow').onclick=()=>tlShow($('#tlDate').value);
 $('#tlDate').onchange=()=>tlShow($('#tlDate').value);
 $('#tlPrev').onclick=()=>tlStep(-1);$('#tlNext').onclick=()=>tlStep(1);
-$('#tlYear').onchange=tlLife;$('#tlGeoBtn').onclick=tlGeoRun;$('#tlYearMap').onclick=tlYearMap;
-$('#tlClear').onclick=async()=>{if(!tlDays().length)return;if(!confirm('가져온 타임라인 기록을 모두 삭제할까요?'))return;TLI={};TLMEM={};GEO={};try{await tlIO('readwrite',st=>st.clear())}catch(e){}if(tlLayer)tlLayer.clearLayers();tlHead();tlLife();$('#tlSum').textContent='';$('#tlList').innerHTML='';$('#tlProg').textContent=''};
+$('#tlWorld').onclick=()=>tlWorld(true);$('#tlWorldAll').onclick=tlWorldAll;$('#tlYear').onchange=tlLife;$('#tlPer').onchange=()=>{tlLife();tlWorld(true)};$('#tlPv').onchange=()=>{tlLife();tlWorld(true)};$('#tFs').onclick=()=>tlFs(true);$('#tFsX').onclick=()=>tlFs(false);
+$('#tlEx').value=store.get('fitlog.tlx')??'시흥, 인천, 안양';$('#tlEx').onchange=()=>{store.set('fitlog.tlx',$('#tlEx').value);tlLife()};$('#tlGeoBtn').onclick=tlGeoRun;
+$('#tlClear').onclick=async()=>{if(!tlDays().length)return;if(!confirm('가져온 타임라인 기록을 모두 삭제할까요?'))return;TLI={};TLMEM={};GEO={};TRIPS=[];tlTripsHead();try{await tlIO('readwrite',st=>st.clear())}catch(e){}if(tlLayer)tlLayer.clearLayers();tlHead();tlLife();$('#tlSum').textContent='';$('#tlList').innerHTML='';$('#tlProg').textContent=''};
 tlInit();
 renderForm();buttons();refresh();
 const saved=store.get(LIVE);
