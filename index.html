@@ -389,8 +389,7 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
   <section class="view" id="v-me">
     <div class="hchips" id="meTabs" role="tablist" aria-label="개인 메뉴"><button type="button" data-me="trip" aria-pressed="true">여행</button></div>
     <div id="meTrip">
-      <div class="card"><div class="row between"><h2>여행 지도</h2><div class="row"><button id="tlWorld">기간에 맞추기</button><button id="tlWorldAll">전 세계</button><button id="tFs">크게 보기</button></div></div>
-        <div id="tlMapCtl"></div>
+      <div class="card"><h2>여행 지도</h2><div class="row" style="margin:6px 0"><button id="tlWorld">기간에 맞추기</button><button id="tlWorldAll">전 세계</button><span id="tlMapCtl" style="display:contents"></span></div>
         <div id="tmap" class="map big"></div><button id="tFsX" hidden style="position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:3100" class="primary">닫기 ✕</button>
         <p class="muted" id="tZoom" style="font-size:12px"></p><p class="muted" id="tlTrips" style="font-size:12px"></p><div id="tlWL"></div></div>
       <div class="card" id="tlCard"><div class="row between"><h2>구글 타임라인</h2><span class="muted" id="tlCnt"></span></div>
@@ -3697,7 +3696,7 @@ function tlCtl(sec){
   const st=TLS[sec],l=tlSecPv(st),i=l.indexOf(st.pv);
   return `<div class="row tlCtl" data-sec="${sec}" style="margin:4px 0 6px">${st.reg?`<select data-ctl="reg" aria-label="국내 해외">${[['os','해외'],['kr','국내'],['all','국내+해외']].map(([v,t])=>`<option value="${v}"${v===st.reg?' selected':''}>${t}</option>`).join('')}</select>`:''}${st.unit?`<select data-ctl="unit" aria-label="묶는 단위">${[['place','장소별'],['city','시·구별'],['prov','도별'],['country','국가별']].filter(([v])=>sec==='top'||v!=='place').map(([v,t])=>`<option value="${v}"${v===st.unit?' selected':''}>${t}</option>`).join('')}</select>`:''}<select data-ctl="per" aria-label="기간 종류">${[['all','전체 기간'],['y','연도별'],['m','월별'],['w','주별']].map(([v,t])=>`<option value="${v}"${v===st.per?' selected':''}>${t}</option>`).join('')}</select>${st.per==='all'?'':`<button type="button" data-ctl="prev" aria-label="이전 ${st.per==='y'?'해':st.per==='m'?'달':'주'}"${i>=l.length-1?' disabled':''}>◀</button><select data-ctl="pv" aria-label="기간">${l.map(v=>`<option value="${v}"${v===st.pv?' selected':''}>${tlPerLabel(st.per,v)}</option>`).join('')}</select><button type="button" data-ctl="next" aria-label="다음 ${st.per==='y'?'해':st.per==='m'?'달':'주'}"${i<=0?' disabled':''}>▶</button>`}</div>`;
 }
-function tlMapCtl(){const el=$('#tlMapCtl');if(el)el.innerHTML=tlCtl('map')}
+function tlMapCtl(){const el=$('#tlMapCtl');if(el)el.innerHTML=tlCtl('map').replace('class="row tlCtl"','class="row tlCtl" style="display:contents"').replace(/ style="margin:4px 0 6px"/,'')}
 function tlCtlDo(el){
   const sec=el.closest('[data-sec]').dataset.sec,st=TLS[sec],t=el.dataset.ctl;
   if(t==='reg')st.reg=el.value;
@@ -3836,7 +3835,7 @@ $('#tlFile').onchange=async e=>{
 $('#tlShow').onclick=()=>tlShow($('#tlDate').value);
 $('#tlDate').onchange=()=>tlShow($('#tlDate').value);
 $('#tlPrev').onclick=()=>tlStep(-1);$('#tlNext').onclick=()=>tlStep(1);
-$('#tlWorld').onclick=()=>tlWorld(true);$('#tlWorldAll').onclick=tlWorldAll;$('#tFs').onclick=()=>tlFs(true);$('#tFsX').onclick=()=>tlFs(false);
+$('#tlWorld').onclick=()=>tlWorld(true);$('#tlWorldAll').onclick=tlWorldAll;if($('#tFs'))$('#tFs').onclick=()=>tlFs(true);$('#tFsX').onclick=()=>tlFs(false);
 $('#tlEx').value=store.get('fitlog.tlx')??'시흥, 인천, 안양';$('#tlEx').onchange=()=>{store.set('fitlog.tlx',$('#tlEx').value);tlLife()};$('#tlGeoBtn').onclick=tlGeoRun;
 $('#tlClear').onclick=async()=>{if(!tlDays().length)return;if(!confirm('가져온 타임라인 기록을 모두 삭제할까요?'))return;TLI={};TLMEM={};GEO={};TRIPS=[];tlTripsHead();try{await tlIO('readwrite',st=>st.clear())}catch(e){}if(tlLayer)tlLayer.clearLayers();tlHead();tlLife();$('#tlSum').textContent='';$('#tlList').innerHTML='';$('#tlProg').textContent=''};
 tlInit();
