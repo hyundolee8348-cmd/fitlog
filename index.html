@@ -3255,6 +3255,7 @@ $('#v-cert').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.t
 $('#v-cert').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='sin'){e.preventDefault();document.querySelector('[data-ssubmit]')?.click()}});
 for(const v in RENDER)$('#v-'+v).onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(v==='me')return;
   const d=b.dataset,y=scrollY,keep=()=>scrollTo(0,y);
   if(d.itab){invTab=d.itab;renderInvest();scrollTo(0,0);return}
   if(d.etab){engTab=d.etab;renderEnglish();scrollTo(0,0);return}
@@ -3555,6 +3556,11 @@ async function tlStore(r){
   for(const v of r.visits)get(tlDkey(v[2])).v.push([+v[0].toFixed(5),+v[1].toFixed(5),Math.round(v[2]/60000),Math.round(v[3]/60000),v[4]]);
   for(const a of r.acts)get(tlDkey(a[2])).a.push([a[0],+a[1].toFixed(2),Math.round(a[2]/60000),Math.round(a[3]/60000)]);
   const put={};let n=0;
+  for(const k in by){const vs=by[k].v.sort((a,b)=>a[2]-b[2]),keep=[];
+    for(const v of vs){const dur=Math.max(1,v[3]-v[2]);let hit=-1;
+      for(let i=keep.length-1;i>=0&&i>=keep.length-8;i--){const o=keep[i];if(Math.abs(o[0]-v[0])<.003&&Math.abs(o[1]-v[1])<.003){const ov=Math.min(o[3],v[3])-Math.max(o[2],v[2]);if(ov>.5*Math.min(dur,Math.max(1,o[3]-o[2]))){hit=i;break}}}
+      if(hit<0)keep.push(v);else if(dur>keep[hit][3]-keep[hit][2])keep[hit]=v}
+    by[k].v=keep}
   for(const k in by){const d=by[k];d.p=d.p.filter(g=>g.length>1);if(TLI[k]&&tlSz(d)<TLI[k].z)continue;TLI[k]=tlIdx(d);put['d'+k]=d;n++}
   put._idx=TLI;await tlPut(put);return n;
 }
@@ -3680,15 +3686,15 @@ function tlLife(){
   const inP=k=>per==='all'||pk(k)===pvEl.value;
   const exs=($('#tlEx').value||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean),isEx=t=>exs.some(x=>t.includes(x));
   for(const k of ks){const y=k.slice(0,4),i=TLI[k];(Y[y]||(Y[y]={d:0,k:0,n:0,m:{}}));const o=Y[y];o.d++;o.k+=i.k;o.n+=i.n;const mo=k.slice(5,7);o.m[mo]=(o.m[mo]||0)+i.k;tk+=i.k;tv+=i.n;
-    if(inP(k))for(const v of i.v){const gk=tlGk(v[0],v[1]),G=GEO[gk];if(G){const cn=G[1],ci=[G[2],G[3]].filter(Boolean).join(' ')||cn;(CN[cn]||(CN[cn]={d:new Set()})).d.add(k);const cc=cn+'|'+ci,o2=CT[cc]||(CT[cc]={cn,ci,n:0,m:0,d:new Set()});o2.n++;o2.m+=v[2];o2.d.add(k)}const q=v[0].toFixed(3)+','+v[1].toFixed(3),c=P[q]||(P[q]={n:0,m:0,lat:v[0],lng:v[1],nm:{}});c.n++;c.m+=v[2];if(v[3])c.nm[v[3]]=(c.nm[v[3]]||0)+1}}
-  const ys=Object.keys(Y).sort().reverse(),top=Object.values(P).filter(c=>{const gn=tlGn(c.lat,c.lng),nm=Object.keys(c.nm).join(' ');return !isEx(gn+' '+nm)}).sort((a,b)=>b.n-a.n).slice(0,10);
+    if(inP(k))for(const v of i.v){const gk=tlGk(v[0],v[1]),G=GEO[gk];if(G){const cn=G[1],ci=[G[2],G[3]].filter(Boolean).join(' ')||cn;(CN[cn]||(CN[cn]={d:new Set()})).d.add(k);const cc=cn+'|'+ci,o2=CT[cc]||(CT[cc]={cn,ci,n:0,m:0,d:new Set()});o2.n++;o2.m+=v[2];o2.d.add(k)}const q=v[0].toFixed(3)+','+v[1].toFixed(3),c=P[q]||(P[q]={n:0,m:0,lat:v[0],lng:v[1],nm:{},d:new Set()});c.n++;c.d.add(k);c.m+=v[2];if(v[3])c.nm[v[3]]=(c.nm[v[3]]||0)+1}}
+  const ys=Object.keys(Y).sort().reverse(),top=Object.values(P).filter(c=>{const gn=tlGn(c.lat,c.lng),nm=Object.keys(c.nm).join(' ');return !isEx(gn+' '+nm)}).sort((a,b)=>b.d.size-a.d.size||b.m-a.m).slice(0,10);
   sel.innerHTML=ys.map(y=>`<option value="${y}">${y}년</option>`).join('');sel.value=ys.includes(keep)?keep:ys[0];
   const hr=m=>m>=60?`${Math.floor(m/60)}시간${m%60?' '+m%60+'분':''}`:`${m}분`;
   const cy=sel.value,mx=Math.max(1,...Object.values(Y[cy].m));
   box.innerHTML=`<p><b>${ks[0]} ~ ${ks.at(-1)}</b> · 기록 ${ks.length}일 · 총 이동 ${Math.round(tk).toLocaleString('ko-KR')} km · 방문 ${tv.toLocaleString('ko-KR')}회</p>
   <div class="tw"><table class="asum" style="min-width:0;width:100%"><thead><tr><th>연도</th><th>기록일</th><th>이동 km</th><th>방문</th></tr></thead><tbody>${ys.map(y=>`<tr><td>${y}</td><td>${Y[y].d}</td><td>${Math.round(Y[y].k).toLocaleString('ko-KR')}</td><td>${Y[y].n}</td></tr>`).join('')}</tbody></table></div>
   <h4 style="margin:10px 0 4px">${cy}년 월별 이동 거리</h4>${Array.from({length:12},(_,i)=>{const m=pad(i+1),v=Y[cy].m[m]||0;return `<div style="display:grid;grid-template-columns:34px 1fr 64px;gap:6px;align-items:center;font-size:12px"><span>${i+1}월</span><span style="background:var(--line);border-radius:3px;height:8px"><i style="display:block;height:100%;width:${(v/mx*100).toFixed(1)}%;background:var(--accent,#8a5a14);border-radius:3px"></i></span><span style="text-align:right">${Math.round(v).toLocaleString('ko-KR')} km</span></div>`}).join('')}
-  <h4 style="margin:10px 0 4px">자주 간 곳 TOP ${top.length}${per==='all'?'':' <small class="muted">· '+esc($('#tlPv').selectedOptions[0]?.textContent||'')+'</small>'}</h4>${top.length?'':'<p class="muted">이 기간의 방문 기록이 없어요.</p>'}${top.map((c,i)=>{const nm=Object.entries(c.nm).sort((a,b)=>b[1]-a[1])[0],gn=tlGn(c.lat,c.lng);return `<div class="row between tlTop" role="button" tabindex="0" data-ll="${c.lat},${c.lng}" style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer"><span>${i+1}. ${esc(nm?nm[0]:gn||c.lat.toFixed(4)+', '+c.lng.toFixed(4))}${nm&&gn?` <small class="muted">${esc(gn)}</small>`:''}</span><span>${c.n}회 · ${hr(c.m)}</span></div>`}).join('')}${tlGeoHtml(CN,CT,isEx)}`;
+  <h4 style="margin:10px 0 4px">자주 간 곳 TOP ${top.length}${per==='all'?'':' <small class="muted">· '+esc($('#tlPv').selectedOptions[0]?.textContent||'')+'</small>'}</h4>${top.length?'':'<p class="muted">이 기간의 방문 기록이 없어요.</p>'}${top.map((c,i)=>{const nm=Object.entries(c.nm).sort((a,b)=>b[1]-a[1])[0],gn=tlGn(c.lat,c.lng);return `<div class="row between tlTop" role="button" tabindex="0" data-ll="${c.lat},${c.lng}" style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer"><span>${i+1}. ${esc(nm?nm[0]:gn||c.lat.toFixed(4)+', '+c.lng.toFixed(4))}${nm&&gn?` <small class="muted">${esc(gn)}</small>`:''}</span><span>${c.d.size}일 · ${hr(c.m)}</span></div>`}).join('')}${tlGeoHtml(CN,CT,isEx)}`;
 }
 function tlRanges(set){
   const ds=[...set].sort(),out=[];let a=null,b=null;
