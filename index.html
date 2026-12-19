@@ -381,6 +381,16 @@ input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
       </div>
     </div>
     <div class="card"><h2>저장한 코스</h2><div id="courses"></div></div>
+    <div class="card" id="tlCard"><div class="row between"><h2>구글 타임라인</h2><span class="muted" id="tlCnt"></span></div>
+      <p class="muted">구글맵에서 내보낸 타임라인 파일을 불러오면 날짜별 이동 경로와 방문 장소를 지도에 표시해요. 여러 번 불러오면 기록이 계속 쌓이고, 오래된 기록도 지우지 않아요. 파일은 이 기기에만 저장돼요.</p>
+      <div class="row"><button class="primary" id="tlImport">타임라인 파일 불러오기</button><input type="file" id="tlFile" accept=".json,application/json" hidden><button class="danger" id="tlClear">전체 삭제</button></div>
+      <div class="row" style="margin-top:8px"><button id="tlPrev" aria-label="전날">◀</button><input type="date" id="tlDate" aria-label="날짜"><button id="tlNext" aria-label="다음날">▶</button><button id="tlShow">이 날 보기</button></div>
+      <p id="tlSum" class="muted" role="status"></p><div id="tlList"></div>
+      <h3>평생 기록</h3><div class="row"><button id="tlGeoBtn">국가·도시 이름 채우기</button></div><p class="muted" style="font-size:12px">방문 좌표(약 5km 단위)를 지역 이름 조회용으로 bigdatacloud.net에 보내요. 한 번 조회한 곳은 이 기기에 저장돼 다시 보내지 않아요.</p><div id="tlLife" class="muted">불러온 기록이 없어요.</div>
+      <div class="row" style="margin-top:8px"><select id="tlYear" aria-label="연도"></select><button id="tlYearMap">이 해 전체 경로 지도에 표시</button></div><p class="muted" id="tlProg" role="status"></p>
+      <details><summary>타임라인 파일 내보내는 방법 (아이폰)</summary>
+        <p class="muted">1. 구글맵 앱 → 오른쪽 위 프로필 사진 → <b>설정</b> → <b>개인 콘텐츠</b><br>2. <b>타임라인 데이터 내보내기</b> 선택 → 파일 앱 등에 저장 (Timeline.json)<br>3. 위 "타임라인 파일 불러오기"에서 그 파일을 선택하세요.<br>폰에 남아 있는 기록만 내보내져요. 이전 방식(구글 테이크아웃의 Semantic Location History, Records.json)에서 받은 옛 기록도 같은 방법으로 불러오면 이어서 쌓여요.</p></details>
+    </div>
   </section>
   <section class="view" id="v-history">
     <div class="card">
@@ -1889,8 +1899,13 @@ function grpCard(){
   const list=Object.values(cats).map(C=>{const it=Object.values(C.items).sort((a,b)=>b.value-a.value);return{...C,it,value:sum(it,'value'),cost:sum(it,'cost'),cv:sum(it,'cv')}}).sort((a,b)=>GCATS.indexOf(a.name)-GCATS.indexOf(b.name));
   const inc=db.holds.filter(h=>h.inc&&!h.value),incT=sum(inc,'inc');
   const allC=sum(list,'cost'),allV=sum(list,'cv');
+  const AC={};for(const h of db.holds){const k=accOf(h.name),A=AC[k]||(AC[k]={n:k,c:0,v:0,i:0});if(h.cost>0){A.c+=h.cost;A.v+=h.value}A.i+=h.inc||0}
+  const al=Object.values(AC).filter(A=>A.c>0||A.i>0).sort((a,b)=>b.c-a.c),T=al.reduce((t,A)=>({c:t.c+A.c,v:t.v+A.v,i:t.i+A.i}),{c:0,v:0,i:0});
+  const nrow=(n,A,b)=>{const un=A.v-A.c,g=un+A.i;return `<div class="gr"${b?' style="font-weight:700;border-top:1px solid var(--line);padding-top:5px;margin-top:4px"':''}><span>${esc(n)}</span><span class="${cls(g)}">${A.c>0?amt(g)+' · '+fmtPct(g,A.c):amt(g)}</span></div><div class="ga" style="margin:0 0 6px">평가 ${amt(un)} + 분배·실현 ${amt(A.i)}</div>`};
+  const netCard=T.i?`<div class="gc"><div class="gh"><span>배당·분배금 상계 후 손익</span></div>${al.map(A=>nrow(A.n,A)).join('')}${nrow('전체',T,1)}<p class="ga">분배금·이자·매도 실현수익을 평가손익에 더한 값이에요. 원금은 지금 보유 중인 종목 기준이라, 판 종목의 원금은 빠져 수익률이 실제보다 높게 나올 수 있어요.</p></div>`:'';
   return `<div class="card"><div class="row between head"><h2>종목별 한눈에</h2><span class="muted">계좌 합산</span></div>
   <p class="muted">여러 계좌의 같은 상품은 하나로 묶었어요. 평가손익 ${amt(allV-allC)} <b class="${cls(allV-allC)}">${fmtPct(allV-allC,allC)}</b></p>
+  ${netCard}
   ${list.map(C=>`<div class="gc"><div class="gh"><span>${esc(C.name)}</span><span>${money(C.value)}</span></div>
     <div class="gb"><i style="width:${(C.value/tot*100).toFixed(1)}%"></i></div>
     <div class="gh"><small>비중 ${(C.value/tot*100).toFixed(1)}% · ${C.it.length}종목</small><small class="${cls(C.cv-C.cost)}">${C.cost>0?amt(C.cv-C.cost)+' · '+fmtPct(C.cv-C.cost,C.cost):''}</small></div>
@@ -3462,6 +3477,171 @@ const draft=store.get(DRAFT);
 if(draft&&TYPES[draft.type]&&Array.isArray(draft.exercises)&&Array.isArray(draft.segs)){F={...blank(draft.type),...draft,exercises:draft.exercises.map(cleanEx),segs:cleanSegs(draft.segs)}}
 else F=blank('run');
 restoreWatch();
+/* 구글 타임라인 가져오기 */
+const TLK='fitlog.tl';
+let tlLayer=null;
+const tlDkey=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const tlHm=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const tlGeo=v=>{if(typeof v!=='string')return null;const m=/(-?\d+(?:\.\d+)?)\s*°?\s*,\s*(-?\d+(?:\.\d+)?)/.exec(v);return m?[+m[1],+m[2]]:null};
+const tlE7=(o,a,b)=>o&&Number.isFinite(+o[a])&&Number.isFinite(+o[b])?[o[a]/1e7,o[b]/1e7]:null;
+const tlOk=p=>p&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
+const tlMs=v=>{const t=Date.parse(v);return Number.isFinite(t)?t:null};
+const tlHav=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371000};
+const TL_ACT={WALKING:'걷기',ON_FOOT:'걷기',RUNNING:'달리기',IN_PASSENGER_VEHICLE:'차량',IN_VEHICLE:'차량',DRIVING:'차량',CYCLING:'자전거',ON_BICYCLE:'자전거',IN_BUS:'버스',IN_SUBWAY:'지하철',IN_TRAIN:'기차',IN_TRAM:'기차',IN_FERRY:'배',FLYING:'비행',MOTORCYCLING:'오토바이',SKIING:'스키',ON_A_BICYCLE:'자전거'};
+const tlAct=t=>TL_ACT[String(t||'').toUpperCase().replace(/[\s-]+/g,'_')]||'이동';
+function tlParse(j){
+  const path=[],visits=[],acts=[];
+  const segs=Array.isArray(j)?j:Array.isArray(j?.semanticSegments)?j.semanticSegments:null;
+  if(segs){
+    for(const g of segs){if(!g||typeof g!=='object')continue;
+      const t0=tlMs(g.startTime),t1=tlMs(g.endTime);
+      if(Array.isArray(g.timelinePath))for(const q of g.timelinePath){const ll=tlGeo(q?.point),off=+q?.durationMinutesOffsetFromStartTime,t=q?.time!=null?tlMs(q.time):(t0&&Number.isFinite(off)?t0+off*60000:null);if(tlOk(ll)&&t)path.push([ll[0],ll[1],t])}
+      if(g.visit){const tc=g.visit.topCandidate||{},ll=tlGeo(tc.placeLocation?.latLng??tc.placeLocation);if(tlOk(ll)&&t0&&t1)visits.push([ll[0],ll[1],t0,t1,str(tc.semanticType&&tc.semanticType!=='UNKNOWN'?({HOME:'집',WORK:'직장',INFERRED_HOME:'집',INFERRED_WORK:'직장'}[tc.semanticType]||''):'',30)])}
+      if(g.activity&&t0&&t1){const a=g.activity,f=tlGeo(a.start?.latLng??a.start),e=tlGeo(a.end?.latLng??a.end);
+        acts.push([tlAct(a.topCandidate?.type),Math.max(0,+a.distanceMeters||0)/1000,t0,t1]);
+        if(tlOk(f))path.push([f[0],f[1],t0]);if(tlOk(e))path.push([e[0],e[1],t1])}
+    }
+  }else if(Array.isArray(j?.timelineObjects)){
+    for(const o of j.timelineObjects){
+      const v=o?.placeVisit;if(v){const ll=tlE7(v.location,'latitudeE7','longitudeE7'),t0=tlMs(v.duration?.startTimestamp),t1=tlMs(v.duration?.endTimestamp);if(tlOk(ll)&&t0&&t1)visits.push([ll[0],ll[1],t0,t1,str(v.location?.name,30)])}
+      const a=o?.activitySegment;if(a){const t0=tlMs(a.duration?.startTimestamp),t1=tlMs(a.duration?.endTimestamp);if(!t0||!t1)continue;
+        acts.push([tlAct(a.activityType),Math.max(0,+a.distance||0)/1000,t0,t1]);
+        const f=tlE7(a.startLocation,'latitudeE7','longitudeE7'),e=tlE7(a.endLocation,'latitudeE7','longitudeE7');
+        const pts=a.simplifiedRawPath?.points||a.waypointPath?.waypoints||[];
+        if(tlOk(f))path.push([f[0],f[1],t0]);
+        pts.forEach((q,i)=>{const ll=tlE7(q,'latE7','lngE7');if(tlOk(ll))path.push([ll[0],ll[1],tlMs(q.timestamp)||t0+(t1-t0)*(i+1)/(pts.length+1)])});
+        if(tlOk(e))path.push([e[0],e[1],t1])}
+    }
+  }else if(Array.isArray(j?.locations)){
+    for(const q of j.locations){const ll=tlE7(q,'latitudeE7','longitudeE7'),t=tlMs(q?.timestamp)||(q?.timestampMs?+q.timestampMs:null);if(tlOk(ll)&&t)path.push([ll[0],ll[1],t])}
+  }else return null;
+  return {path,visits,acts};
+}
+const tlSz=d=>d.p.reduce((t,g)=>t+g.length,0)+d.v.length+d.a.length;
+const tlKm=d=>d.a.length?d.a.reduce((t,a)=>t+a[1],0):d.p.reduce((t,g)=>t+g.reduce((u,q,i)=>i?u+tlHav(g[i-1],q)/1000:u,0),0);
+let TLI={},TLMEM={},GEO={};
+const TLDB=new Promise(res=>{try{const r=indexedDB.open('fitlog-tl',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
+const tlIO=(mode,fn)=>TLDB.then(db=>db?new Promise((ok,no)=>{let out;const t=db.transaction('d',mode),st=t.objectStore('d');try{out=fn(st)}catch(e){return no(e)}t.oncomplete=()=>ok(out&&out.result);t.onerror=t.onabort=()=>no(t.error)}):null);
+const tlGet=k=>TLDB.then(db=>db?tlIO('readonly',s=>s.get(k)):TLMEM[k]);
+const tlPut=o=>TLDB.then(db=>{if(!db){Object.assign(TLMEM,o);return}return tlIO('readwrite',st=>{for(const k in o)st.put(o[k],k)})});
+const tlIdx=d=>({k:+tlKm(d).toFixed(2),z:tlSz(d),n:d.v.length,v:d.v.map(v=>[v[0],v[1],Math.max(1,v[3]-v[2]),v[4]||''])});
+function tlDays(){return Object.keys(TLI).sort()}
+async function tlStore(r){
+  const by={},get=k=>by[k]||(by[k]={p:[],v:[],a:[]});
+  r.path.sort((a,b)=>a[2]-b[2]);
+  let last=null,seg=null,lk=null;
+  for(const q of r.path){const k=tlDkey(q[2]);
+    if(k!==lk||!seg||q[2]-last[2]>1800000){seg=[];get(k).p.push(seg);lk=k}
+    else if(tlHav(last,q)<25){last=q;continue}
+    seg.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(q[2]/60000)]);last=q}
+  for(const v of r.visits)get(tlDkey(v[2])).v.push([+v[0].toFixed(5),+v[1].toFixed(5),Math.round(v[2]/60000),Math.round(v[3]/60000),v[4]]);
+  for(const a of r.acts)get(tlDkey(a[2])).a.push([a[0],+a[1].toFixed(2),Math.round(a[2]/60000),Math.round(a[3]/60000)]);
+  const put={};let n=0;
+  for(const k in by){const d=by[k];d.p=d.p.filter(g=>g.length>1);if(TLI[k]&&tlSz(d)<TLI[k].z)continue;TLI[k]=tlIdx(d);put['d'+k]=d;n++}
+  put._idx=TLI;await tlPut(put);return n;
+}
+async function tlInit(){
+  try{const ix=await tlGet('_idx');if(ix&&typeof ix==='object')TLI=ix;const gx=await tlGet('_geo');if(gx&&typeof gx==='object')GEO=gx;
+    const old=store.get(TLK);   // 예전 버전(localStorage) 데이터 이전
+    if(old&&typeof old==='object'&&!Array.isArray(old)){const put={};for(const k in old){const d=old[k];if(!d||!Array.isArray(d.p))continue;d.v=d.v||[];d.a=d.a||[];TLI[k]=tlIdx(d);put['d'+k]=d}put._idx=TLI;await tlPut(put);store.del(TLK)}
+  }catch(e){}
+  tlHead();tlLife();const ks=tlDays();if(ks.length&&!$('#tlDate').value)$('#tlDate').value=ks.at(-1);
+}
+const tlGk=(a,b)=>(Math.round(a*20)/20).toFixed(2)+','+(Math.round(b*20)/20).toFixed(2);
+const tlGn=(a,b)=>{const g=GEO[tlGk(a,b)];return g?[g[1],g[2]].filter(Boolean).join(' '):''};
+let geoBusy=false;
+async function tlGeoRun(){
+  if(geoBusy)return;const cells=new Map();
+  for(const k of tlDays())for(const v of TLI[k].v){const g=tlGk(v[0],v[1]);if(!GEO[g])cells.set(g,1)}
+  const todo=[...cells.keys()],pr=$('#tlProg');
+  if(!todo.length)return toast(tlDays().length?'모든 방문 지역의 이름이 이미 채워져 있어요.':'먼저 타임라인 파일을 불러오세요.');
+  geoBusy=true;let done=0,fail=0,i=0;
+  const one=async()=>{while(i<todo.length&&fail<5){const g=todo[i++],[la,ln]=g.split(',');
+    try{const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${ln}&localityLanguage=ko`,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
+      if(!r.ok)throw 0;const j=await r.json();
+      const cn=str(j.countryName,40),rg=str(j.principalSubdivision,40),ct=str(j.city||j.locality,40);
+      if(!cn)throw 0;GEO[g]=[str(j.countryCode,3),cn,rg,ct&&ct!==rg?ct:''];fail=0}catch(e){fail++}
+    done++;if(done%10===0)pr.textContent=`지역 이름 찾는 중… ${done}/${todo.length}`;
+    if(done%40===0)await tlPut({_geo:GEO})}};
+  try{await Promise.all([one(),one(),one()])}finally{geoBusy=false}
+  await tlPut({_geo:GEO});
+  const left=todo.filter(g=>!GEO[g]).length;
+  pr.textContent=left?`${todo.length-left}곳 완료, ${left}곳은 조회하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.`:`${todo.length}곳의 국가·도시 이름을 채웠어요.`;
+  tlLife();
+}
+function tlHead(){const k=tlDays();$('#tlCnt').textContent=k.length?`${k.length}일 · ${k[0]} ~ ${k.at(-1)}`:'가져온 데이터 없음'}
+function tlLife(){
+  const ks=tlDays(),box=$('#tlLife'),sel=$('#tlYear'),keep=sel.value;
+  if(!ks.length){box.textContent='불러온 기록이 없어요.';sel.innerHTML='';return}
+  const Y={},P={},CN={},CT={};let tk=0,tv=0;
+  for(const k of ks){const y=k.slice(0,4),i=TLI[k];(Y[y]||(Y[y]={d:0,k:0,n:0,m:{}}));const o=Y[y];o.d++;o.k+=i.k;o.n+=i.n;const mo=k.slice(5,7);o.m[mo]=(o.m[mo]||0)+i.k;tk+=i.k;tv+=i.n;
+    for(const v of i.v){const gk=tlGk(v[0],v[1]),G=GEO[gk];if(G){const cn=G[1],ci=[G[2],G[3]].filter(Boolean).join(' ')||cn;(CN[cn]||(CN[cn]={n:0,d:new Set()})).n++;CN[cn].d.add(k);const cc=cn+'|'+ci,o2=CT[cc]||(CT[cc]={cn,ci,n:0,m:0,d:new Set()});o2.n++;o2.m+=v[2];o2.d.add(k)}const q=v[0].toFixed(3)+','+v[1].toFixed(3),c=P[q]||(P[q]={n:0,m:0,lat:v[0],lng:v[1],nm:{}});c.n++;c.m+=v[2];if(v[3])c.nm[v[3]]=(c.nm[v[3]]||0)+1}}
+  const ys=Object.keys(Y).sort().reverse(),top=Object.values(P).sort((a,b)=>b.n-a.n).slice(0,10);
+  sel.innerHTML=ys.map(y=>`<option value="${y}">${y}년</option>`).join('');sel.value=ys.includes(keep)?keep:ys[0];
+  const hr=m=>m>=60?`${Math.floor(m/60)}시간${m%60?' '+m%60+'분':''}`:`${m}분`;
+  const cy=sel.value,mx=Math.max(1,...Object.values(Y[cy].m));
+  box.innerHTML=`<p><b>${ks[0]} ~ ${ks.at(-1)}</b> · 기록 ${ks.length}일 · 총 이동 ${Math.round(tk).toLocaleString('ko-KR')} km · 방문 ${tv.toLocaleString('ko-KR')}회</p>
+  <div class="tw"><table class="asum" style="min-width:0;width:100%"><thead><tr><th>연도</th><th>기록일</th><th>이동 km</th><th>방문</th></tr></thead><tbody>${ys.map(y=>`<tr><td>${y}</td><td>${Y[y].d}</td><td>${Math.round(Y[y].k).toLocaleString('ko-KR')}</td><td>${Y[y].n}</td></tr>`).join('')}</tbody></table></div>
+  <h4 style="margin:10px 0 4px">${cy}년 월별 이동 거리</h4>${Array.from({length:12},(_,i)=>{const m=pad(i+1),v=Y[cy].m[m]||0;return `<div style="display:grid;grid-template-columns:34px 1fr 64px;gap:6px;align-items:center;font-size:12px"><span>${i+1}월</span><span style="background:var(--line);border-radius:3px;height:8px"><i style="display:block;height:100%;width:${(v/mx*100).toFixed(1)}%;background:var(--accent,#8a5a14);border-radius:3px"></i></span><span style="text-align:right">${Math.round(v).toLocaleString('ko-KR')} km</span></div>`}).join('')}
+  <h4 style="margin:10px 0 4px">자주 간 곳 TOP ${top.length}</h4>${top.map((c,i)=>{const nm=Object.entries(c.nm).sort((a,b)=>b[1]-a[1])[0],gn=tlGn(c.lat,c.lng);return `<div class="row between tlTop" role="button" tabindex="0" data-ll="${c.lat},${c.lng}" style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer"><span>${i+1}. ${esc(nm?nm[0]:gn||c.lat.toFixed(4)+', '+c.lng.toFixed(4))}${nm&&gn?` <small class="muted">${esc(gn)}</small>`:''}</span><span>${c.n}회 · ${hr(c.m)}</span></div>`}).join('')}${tlGeoHtml(CN,CT)}`;
+}
+function tlGeoHtml(CN,CT){
+  const cn=Object.entries(CN).sort((a,b)=>b[1].d.size-a[1].d.size),ct=Object.values(CT).sort((a,b)=>b.d.size-a.d.size).slice(0,15);
+  if(!cn.length)return '<p class="muted" style="margin-top:10px">위의 "국가·도시 이름 채우기"를 누르면 국가별·도시별 방문 통계가 여기에 나와요.</p>';
+  const hr=m=>m>=60?`${Math.floor(m/60)}시간`:`${m}분`;
+  return `<h4 style="margin:10px 0 4px">국가별 (방문한 날 수)</h4>${cn.map(([n,o])=>`<div class="row between" style="font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${esc(n)}</span><span>${o.d.size}일 · 방문 ${o.n}회</span></div>`).join('')}
+  <h4 style="margin:10px 0 4px">도시·지역별 TOP ${ct.length}</h4>${ct.map(o=>`<div class="row between" style="font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${esc(o.ci)}${cn.length>1?` <small class="muted">${esc(o.cn)}</small>`:''}</span><span>${o.d.size}일 · ${hr(o.m)}</span></div>`).join('')}`;
+}
+$('#tlLife').addEventListener('click',e=>{const r=e.target.closest('.tlTop');if(!r)return;const [a,b]=r.dataset.ll.split(',').map(Number);if(!initMap())return toast('지도를 불러오지 못했어요.');
+  if(!tlLayer)tlLayer=L.layerGroup().addTo(map);tlLayer.clearLayers();L.circleMarker([a,b],{radius:9,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(r.textContent.slice(0,40)).addTo(tlLayer);map.setView([a,b],15);scrollTo(0,0)});
+async function tlShow(key){
+  const sum=$('#tlSum'),list=$('#tlList');list.innerHTML='';
+  const d=TLI[key]?await tlGet('d'+key):null;
+  if(!d){sum.textContent=tlDays().length?'이 날짜의 기록이 없어요.':'먼저 타임라인 파일을 불러오세요.';if(tlLayer)tlLayer.clearLayers();return}
+  const km=tlKm(d);sum.textContent=`${key} · 이동 ${km.toFixed(1)} km · 방문 ${d.v.length}곳 · 경로 ${d.p.reduce((t,g)=>t+g.length,0)}점`;
+  const rows=[...d.v.map(v=>[v[2]*60000,`📍 ${tlHm(v[2]*60000)}–${tlHm(v[3]*60000)} ${v[4]?v[4]+' · ':tlGn(v[0],v[1])?tlGn(v[0],v[1])+' · ':''}${Math.max(1,v[3]-v[2])}분 머묾`]),...d.a.filter(a=>a[1]>=.05).map(a=>[a[2]*60000,`➡ ${tlHm(a[2]*60000)}–${tlHm(a[3]*60000)} ${a[0]} ${a[1].toFixed(1)} km`])].sort((a,b)=>a[0]-b[0]);
+  rows.forEach(r=>{const x=document.createElement('div');x.style.cssText='padding:4px 0;border-bottom:1px solid var(--line);font-size:13px';x.textContent=r[1];list.append(x)});
+  if(!initMap())return;
+  if(!tlLayer)tlLayer=L.layerGroup().addTo(map);tlLayer.clearLayers();
+  const all=[];
+  d.p.forEach(g=>{const ll=g.map(q=>[q[0],q[1]]);all.push(...ll);L.polyline(ll,{color:'#2f6fd0',weight:4,opacity:.85}).addTo(tlLayer)});
+  d.v.forEach(v=>{all.push([v[0],v[1]]);L.circleMarker([v[0],v[1]],{radius:7,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(`${tlHm(v[2]*60000)}–${tlHm(v[3]*60000)}${v[4]?' '+v[4]:''}`).addTo(tlLayer)});
+  if(all.length)map.fitBounds(all,{padding:[30,30],maxZoom:17});
+}
+let tlBusy=false;
+async function tlYearMap(){
+  const y=$('#tlYear').value,ks=tlDays().filter(k=>k.startsWith(y)),pr=$('#tlProg');
+  if(!ks.length||tlBusy)return;if(!initMap())return toast('지도를 불러오지 못했어요.');
+  tlBusy=true;if(!tlLayer)tlLayer=L.layerGroup().addTo(map);tlLayer.clearLayers();
+  const all=[];let np=0;
+  try{for(let i=0;i<ks.length;i++){
+    const d=await tlGet('d'+ks[i]);if(d)for(const g of d.p){if(g.length>1){const ll=g.map(q=>[q[0],q[1]]);L.polyline(ll,{color:'#2f6fd0',weight:2,opacity:.4,interactive:false}).addTo(tlLayer);all.push(ll[0],ll.at(-1));np++}}
+    if(i%10===0){pr.textContent=`${y}년 경로 그리는 중… ${i+1}/${ks.length}일`;await new Promise(r=>setTimeout(r))}}
+  }finally{tlBusy=false}
+  pr.textContent=`${y}년 ${ks.length}일 · 경로 ${np}개를 지도에 표시했어요.`;
+  if(all.length)map.fitBounds(all,{padding:[30,30]});scrollTo(0,0);
+}
+function tlGo(key){if(key)$('#tlDate').value=key;tlShow($('#tlDate').value)}
+function tlStep(n){const ks=tlDays(),cur=$('#tlDate').value;if(!ks.length)return;let i=n>0?ks.findIndex(k=>k>cur):ks.map((k,i)=>k<cur?i:-1).filter(i=>i>=0).pop();if(i===undefined||i<0)return toast(n>0?'다음 기록이 없어요.':'이전 기록이 없어요.');tlGo(ks[i])}
+$('#tlImport').onclick=()=>$('#tlFile').click();
+$('#tlFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>300e6)return toast('파일이 너무 커요. (300MB 이하)');
+  try{
+    const r=tlParse(JSON.parse(await f.text()));
+    if(!r)return toast('타임라인 형식이 아니에요. 구글맵에서 내보낸 Timeline.json을 선택하세요.');
+    const n=await tlStore(r);
+    if(!n)return toast('새로 추가된 기록이 없어요. (이미 불러온 날짜예요)');
+    toast(`${n}일치 기록을 불러왔어요. 지금까지 총 ${tlDays().length}일.`);
+    tlHead();tlLife();tlGo(tlDays().at(-1));
+  }catch(err){toast('파일을 읽지 못했어요. 올바른 JSON 파일인지, 너무 크지 않은지 확인하세요.')}
+};
+$('#tlShow').onclick=()=>tlShow($('#tlDate').value);
+$('#tlDate').onchange=()=>tlShow($('#tlDate').value);
+$('#tlPrev').onclick=()=>tlStep(-1);$('#tlNext').onclick=()=>tlStep(1);
+$('#tlYear').onchange=tlLife;$('#tlGeoBtn').onclick=tlGeoRun;$('#tlYearMap').onclick=tlYearMap;
+$('#tlClear').onclick=async()=>{if(!tlDays().length)return;if(!confirm('가져온 타임라인 기록을 모두 삭제할까요?'))return;TLI={};TLMEM={};GEO={};try{await tlIO('readwrite',st=>st.clear())}catch(e){}if(tlLayer)tlLayer.clearLayers();tlHead();tlLife();$('#tlSum').textContent='';$('#tlList').innerHTML='';$('#tlProg').textContent=''};
+tlInit();
 renderForm();buttons();refresh();
 const saved=store.get(LIVE);
 if(saved&&count(cleanSegs(saved.track))){
