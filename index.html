@@ -2753,41 +2753,79 @@ function cmpHTML(){
     ${ctl}</div>`;
 }
 const R4=[['kr1y','한국 국고채 1년','#1f7ae0',0],['krbase','한국 기준금리','#1f7ae0',1],['us3m','미국 국채 3개월','#e8890c',0],['ffr','미국 연방기금금리','#e8890c',1]];
-function rateHTML(){
+function r4Series(from){
   const D=histData||{},have=R4.filter(x=>Array.isArray(D[x[0]])&&D[x[0]].length>1);
-  if(!have.length)return histData?'<div class="mini cmp"><b>금리 비교</b><p class="muted">한국 1년물·기준금리, 미국 3개월물·연방기금금리는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.</p></div>':'';
-  const last=have.map(x=>D[x[0]].at(-1)[0]).sort().at(-1),from=miniFrom(last,miniR);
+  if(!have.length)return null;
+  const last=have.map(x=>D[x[0]].at(-1)[0]).sort().at(-1);
   const S=have.map(([k,n,c,step])=>{
     const a=D[k];let p=a.filter(r=>r[0]>=from);
     if(step){const b=a.filter(r=>r[0]<from).at(-1);if(b&&(!p.length||p[0][0]>from))p=[[from||a[0][0],b[1]],...p];if(p.length&&p.at(-1)[0]<last)p=[...p,[last,p.at(-1)[1]]]}
     return {k,n,c,step,p};
   }).filter(x=>x.p.length>1);
-  if(!S.length)return '';
+  if(!S.length)return null;
   let lo=Math.min(...S.flatMap(x=>x.p.map(r=>r[1]))),hi=Math.max(...S.flatMap(x=>x.p.map(r=>r[1])));
   const pad=(hi-lo||1)*.08;lo-=pad;hi+=pad;
-  const t0=Math.min(...S.map(x=>Date.parse(x.p[0][0]))),t1=Math.max(...S.map(x=>Date.parse(x.p.at(-1)[0]))),W=340,H=150,L=30,TP=8,BT=6;
-  const X=v=>L+(Date.parse(v)-t0)/(t1-t0||1)*(W-L-4),Y=v=>TP+(hi-v)/(hi-lo)*(H-TP-BT);
+  return {S,last,lo,hi,pad,t0:Math.min(...S.map(x=>Date.parse(x.p[0][0]))),t1:Math.max(...S.map(x=>Date.parse(x.p.at(-1)[0])))};
+}
+function r4Draw(d,W,H,L,TP,BT){
+  const {S,lo,hi,pad,t0,t1}=d,X=v=>L+(Date.parse(v)-t0)/(t1-t0||1)*(W-L-4),Y=v=>TP+(hi-v)/(hi-lo)*(H-TP-BT);
   const path=x=>{const q=thin(x.p,500);if(!x.step)return q.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ');const o=[];q.forEach((r,i)=>{if(i)o.push(X(r[0]).toFixed(1)+','+Y(q[i-1][1]).toFixed(1));o.push(X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1))});return o.join(' ')};
   const grid=[0,1,2,3].map(i=>{const v=lo+pad+(hi-lo-pad*2)*i/3;return `<line x1="${L}" x2="${W-4}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".7"/><text x="${L-3}" y="${Y(v)+3}" text-anchor="end" font-size="9" fill="var(--muted)">${v.toFixed(1)}</text>`}).join('');
   const lines=S.map(x=>`<polyline points="${path(x)}" fill="none" stroke="${x.c}" stroke-width="${x.step?1.6:1.9}"${x.step?' stroke-dasharray="5 3"':''} stroke-linejoin="round"/>`).join('');
-  const f=v=>v.toFixed(2)+'%',md=d=>+d.slice(5,7)+'/'+ +d.slice(8);
-  const cur=Object.fromEntries(S.map(x=>[x.k,x.p.at(-1)[1]]));
-  const leg=S.map(x=>`<div class="row between" style="font-size:12px;padding:2px 0"><span><u style="display:inline-block;width:18px;border-top:${x.step?'2px dashed':'3px solid'} ${x.c};vertical-align:middle;margin-right:6px"></u>${x.n}</span><b>${f(x.p.at(-1)[1])}</b></div>`).join('');
-  const gap=[['kr1y','krbase','한국'],['us3m','ffr','미국']].filter(([a,b])=>cur[a]!=null&&cur[b]!=null).map(([a,b,n])=>{const g=cur[a]-cur[b];return `<span class="${g>0?'up':g<0?'down':''}">${n} 시장−기준 ${g>0?'+':''}${g.toFixed(2)}%p</span>`}).join(' · ');
-  return `<div class="mini cmp"><div class="row between"><b>금리 비교 (시장금리 vs 기준금리)</b><small class="muted">${miniR==='all'?'전체':MINI_R.find(x=>x[0]===miniR)[1]} · ${md(last)}</small></div>
-    <div class="mc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:150px" aria-label="한국과 미국의 단기 시장금리와 기준금리 비교"><title>한국·미국 단기금리와 기준금리</title>${grid}${lines}</svg></div>
-    ${leg}<p class="muted" style="font-size:12px;margin:6px 0 0">${gap}${gap?' · ':''}점선은 기준금리예요. 시장금리가 기준금리보다 높으면 시장이 인상을, 낮으면 인하를 앞서 반영하는 편이에요.</p></div>`;
+  return {X,Y,svg:grid+lines};
+}
+const r4Leg=S=>S.map(x=>`<div class="row between" style="font-size:12px;padding:2px 0"><span><u style="display:inline-block;width:18px;border-top:${x.step?'2px dashed':'3px solid'} ${x.c};vertical-align:middle;margin-right:6px"></u>${x.n}</span><b>${x.p.at(-1)[1].toFixed(2)}%</b></div>`).join('');
+const r4Gap=S=>{const cur=Object.fromEntries(S.map(x=>[x.k,x.p.at(-1)[1]]));return [['kr1y','krbase','한국'],['us3m','ffr','미국']].filter(([a,b])=>cur[a]!=null&&cur[b]!=null).map(([a,b,n])=>{const g=cur[a]-cur[b];return `<span class="${g>0?'up':g<0?'down':''}">${n} 시장−기준 ${g>0?'+':''}${g.toFixed(2)}%p</span>`}).join(' · ')};
+function rateHTML(){
+  if(!R4.some(x=>Array.isArray((histData||{})[x[0]])&&histData[x[0]].length>1))return histData?'<div class="mini"><b>금리 비교</b><p class="muted">한국 1년물·기준금리, 미국 3개월물·연방기금금리는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.</p></div>':'';
+  const lastAll=R4.map(x=>(histData[x[0]]||[]).at(-1)?.[0]||'').sort().at(-1),d=r4Series(miniFrom(lastAll,miniR));
+  if(!d)return '';
+  const W=340,H=150,g=r4Draw(d,W,H,30,8,6),md=x=>+x.slice(5,7)+'/'+ +x.slice(8),gap=r4Gap(d.S);
+  return `<button type="button" class="mini" data-hist="rate4"><div class="row between"><span>금리 비교 (시장금리 vs 기준금리)</span><small class="muted">${miniR==='all'?'전체':MINI_R.find(x=>x[0]===miniR)[1]} · ${md(d.last)}</small></div>
+    <div class="mc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:150px" aria-hidden="true">${g.svg}</svg></div>
+    ${r4Leg(d.S)}<p class="muted" style="font-size:12px;margin:6px 0 0">${gap}${gap?' · ':''}점선은 기준금리 · 누르면 크게 봐요</p></button>`;
+}
+function drawRate4(){
+  const box=$('#histDlg'),chips=(list,attr,cur)=>`<div class="hchips">${list.map(([v,t])=>`<button type="button" ${attr}="${v}" aria-pressed="${v==cur}">${t}</button>`).join('')}</div>`;
+  const head=`<div class="row between"><h2>금리 비교 히스토리</h2><button type="button" data-x-close>닫기</button></div>${chips(HIST.map(x=>[x[0],x[1]]).concat([['rate4','금리 비교']]),'data-h',hKey)}${chips(RANGES.map(x=>[x[1],x[0]]),'data-r',hMonths)}`;
+  if(!histData){box.innerHTML=head+`<p class="muted">${!location.protocol.startsWith('http')?'웹 주소로 열었을 때 볼 수 있습니다.':hBusy?'불러오는 중입니다…':'과거 데이터 파일이 아직 없습니다.'}</p>`;return}
+  const lastAll=R4.map(x=>(histData[x[0]]||[]).at(-1)?.[0]||'').sort().at(-1);
+  if(!lastAll){box.innerHTML=head+'<p class="muted">한국 1년물·기준금리, 미국 3개월물·연방기금금리는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.</p>';return}
+  const [y,m,dd]=lastAll.split('-').map(Number),mo=hMonths===-1?-7:hMonths;
+  const from=mo>0?new Date(Date.UTC(y,m-1-mo,dd)).toISOString().slice(0,10):mo<0?new Date(Date.UTC(y,m-1,dd+mo)).toISOString().slice(0,10):'';
+  const d=r4Series(from);if(!d){box.innerHTML=head+'<p class="muted">이 기간에는 데이터가 부족합니다.</p>';return}
+  const W=340,H=220,L=34,g=r4Draw(d,W,H,L,6,18),dot=x=>x.replaceAll('-','.'),md=x=>+x.slice(5,7)+'/'+ +x.slice(8);
+  const day=mo<0||(mo&&mo<=3),lab=x=>day?md(x):x.slice(0,7).replace('-','.');
+  const valAt=(a,x)=>{let v=null;for(const r of a){if(r[0]<=x)v=r[1];else break}return v};
+  const hist=['krbase','ffr'].map(k=>{const a=(histData[k]||[]).filter(r=>r[0]<=lastAll);const ch=[];a.forEach((r,i)=>{if(i&&r[1]!==a[i-1][1])ch.push([r[0],a[i-1][1],r[1]])});return [k,ch.slice(-6).reverse()]}).filter(x=>x[1].length);
+  box.innerHTML=head+`<p class="read" aria-live="polite"></p>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="한국·미국 단기금리와 기준금리 ${dot(from||d.S[0].p[0][0])}부터 ${dot(d.last)}까지">${g.svg}
+    <line class="cur" y1="6" y2="${H-18}" style="stroke:var(--muted)"/>
+    <text x="${L}" y="${H-4}" font-size="10" fill="var(--muted)">${lab(new Date(d.t0).toISOString().slice(0,10))}</text><text x="${W-4}" y="${H-4}" text-anchor="end" font-size="10" fill="var(--muted)">${lab(d.last)}</text></svg>
+  <p class="muted">그래프를 누르거나 밀면 날짜별 네 값이 보입니다.</p>
+  <div>${r4Leg(d.S)}</div><p class="muted" style="font-size:12px">${r4Gap(d.S)}</p>
+  ${hist.map(([k,ch])=>`<h3>${k==='krbase'?'한국':'미국'} 기준금리 변경</h3><table>${ch.map(c=>`<tr><td>${dot(c[0])}</td><td>${c[1].toFixed(2)}% → <b>${c[2].toFixed(2)}%</b> <span class="${c[2]>c[1]?'up':'down'}">${c[2]>c[1]?'인상':'인하'}</span></td></tr>`).join('')}</table>`).join('')}
+  <p class="muted src">데이터: 한국은행 ECOS(국고채 1년·기준금리), 미국 재무부(3개월), FRED(연방기금금리). 기준금리는 값이 바뀐 날만 저장해요.</p>`;
+  const svg=box.querySelector('svg'),read=box.querySelector('.read'),span=d.t1-d.t0||1;
+  const move=e=>{
+    const b=svg.getBoundingClientRect(),t=d.t0+Math.max(0,Math.min(1,((e.clientX-b.left)/b.width*W-L)/(W-L-4)))*span,x=new Date(t).toISOString().slice(0,10);
+    const xx=g.X(x);svg.querySelector('line.cur').setAttribute('x1',xx);svg.querySelector('line.cur').setAttribute('x2',xx);
+    read.innerHTML=`${dot(x)}<br>${d.S.map(s2=>{const v=valAt(s2.p,x);return v==null?'':`<span style="color:${s2.c}">${s2.n}</span> <b>${v.toFixed(2)}%</b>`}).filter(Boolean).join('<br>')}`;
+  };
+  svg.onpointerdown=svg.onpointermove=move;
+  move({clientX:svg.getBoundingClientRect().right});
 }
 function minisHTML(){
-  const h=rateHTML()+HIST.map(x=>miniHist(x[0])).join('');
+  const h=HIST.map(x=>miniHist(x[0])).join('')+rateHTML();
   const pick=`<label class="minipick"><button type="button" class="mahelp" data-ma>이평선 보는 법</button>추세 기간 <select id="miniSel" aria-label="추세 그래프 기간">${MINI_R.map(([v,t])=>`<option value="${v}"${v===miniR?' selected':''}>${t}</option>`).join('')}</select></label>`;
   return h?`${pick}<div class="minis">${h}</div>`:'';
 }
 function drawHist(){
+  if(hKey==='rate4')return drawRate4();
   const [,name,unit]=HIST.find(x=>x[0]===hKey),box=$('#histDlg');
   const chips=(list,attr,cur)=>`<div class="hchips">${list.map(([v,t])=>`<button type="button" ${attr}="${v}" aria-pressed="${v==cur}">${t}</button>`).join('')}</div>`;
   const head=`<div class="row between"><h2>${name} 히스토리</h2><button type="button" data-x-close>닫기</button></div>
-    ${chips(HIST.map(x=>[x[0],x[1]]),'data-h',hKey)}${chips(RANGES.map(x=>[x[1],x[0]]),'data-r',hMonths)}`;
+    ${chips(HIST.map(x=>[x[0],x[1]]).concat([['rate4','금리 비교']]),'data-h',hKey)}${chips(RANGES.map(x=>[x[1],x[0]]),'data-r',hMonths)}`;
   const all=histSeries(hKey);
   if(all.length<2){
     const why=!location.protocol.startsWith('http')?'웹 주소로 열었을 때 볼 수 있습니다.':hBusy?'불러오는 중입니다…':
