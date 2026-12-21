@@ -2555,7 +2555,7 @@ async function loadHist(){
     const res=await fetch('history.json',{cache:'no-cache'});
     if(!res.ok)throw 0;
     const raw=(await res.json()).series||{},out={};
-    for(const k of [...HIST.map(x=>x[0]),'m2','gold_old'])if(Array.isArray(raw[k]))out[k]=raw[k].filter(r=>Array.isArray(r)&&isDate(r[0])&&Number.isFinite(r[1])).sort((a,b)=>a[0]<b[0]?-1:1);
+    for(const k of [...HIST.map(x=>x[0]),'m2','gold_old','us3m','ffr','kr1y','krbase'])if(Array.isArray(raw[k]))out[k]=raw[k].filter(r=>Array.isArray(r)&&isDate(r[0])&&Number.isFinite(r[1])).sort((a,b)=>a[0]<b[0]?-1:1);
     histData=out;
   }catch(e){}
   hBusy=false;if(d.open)drawHist();
@@ -2752,8 +2752,34 @@ function cmpHTML(){
     ${fv.length?`<div class="fvbox"><b>적정가격 (M2·금리 단순 모델)</b>${fv.map(f=>{const g=(f.cur/f.fnow-1)*100,P=v=>'$'+(v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(0));return `<div class="fvr"><span style="color:${f.c}">${f.nm}</span><span>현재 ${P(f.cur)}</span><span>적정 <b>${P(f.fnow)}</b></span><span class="${g>0?'up':'down'}">${g>0?'+':''}${g.toFixed(0)}% ${g>0?'비쌈':'쌈'}</span></div><div class="fvv ${g<=-15?'buy':'sell'}">${g<=-15?'구매 추천 구간 (적정가×0.85 이하)':'추천 구간 아님 (적정가×0.85 초과)'}</div><small class="muted">M2 1% 증가 → ${f.nm} ${f.mdl.b.toFixed(2)}%, 금리 1%p 상승 → ${((Math.exp(f.mdl.c)-1)*100).toFixed(0)}% · 맞춤도(R²) ${f.mdl.r2.toFixed(2)} · ${f.mdl.n}개월</small>`}).join('')}<p class="muted">월간 자료에 ln(가격)=a+b·ln(M2)+c·금리를 최소제곱으로 맞춘 단순 식이에요. 과거 관계가 이어진다고 가정한 참고용이며, 맞춤도가 낮으면 믿기 어려워요. 투자 권유가 아니에요.</p></div>`:''}
     ${ctl}</div>`;
 }
+const R4=[['kr1y','한국 국고채 1년','#1f7ae0',0],['krbase','한국 기준금리','#1f7ae0',1],['us3m','미국 국채 3개월','#e8890c',0],['ffr','미국 연방기금금리','#e8890c',1]];
+function rateHTML(){
+  const D=histData||{},have=R4.filter(x=>Array.isArray(D[x[0]])&&D[x[0]].length>1);
+  if(!have.length)return histData?'<div class="mini cmp"><b>금리 비교</b><p class="muted">한국 1년물·기준금리, 미국 3개월물·연방기금금리는 새 fetch_market.py를 올리고 수집이 끝나면 나와요.</p></div>':'';
+  const last=have.map(x=>D[x[0]].at(-1)[0]).sort().at(-1),from=miniFrom(last,miniR);
+  const S=have.map(([k,n,c,step])=>{
+    const a=D[k];let p=a.filter(r=>r[0]>=from);
+    if(step){const b=a.filter(r=>r[0]<from).at(-1);if(b&&(!p.length||p[0][0]>from))p=[[from||a[0][0],b[1]],...p];if(p.length&&p.at(-1)[0]<last)p=[...p,[last,p.at(-1)[1]]]}
+    return {k,n,c,step,p};
+  }).filter(x=>x.p.length>1);
+  if(!S.length)return '';
+  let lo=Math.min(...S.flatMap(x=>x.p.map(r=>r[1]))),hi=Math.max(...S.flatMap(x=>x.p.map(r=>r[1])));
+  const pad=(hi-lo||1)*.08;lo-=pad;hi+=pad;
+  const t0=Math.min(...S.map(x=>Date.parse(x.p[0][0]))),t1=Math.max(...S.map(x=>Date.parse(x.p.at(-1)[0]))),W=340,H=150,L=30,TP=8,BT=6;
+  const X=v=>L+(Date.parse(v)-t0)/(t1-t0||1)*(W-L-4),Y=v=>TP+(hi-v)/(hi-lo)*(H-TP-BT);
+  const path=x=>{const q=thin(x.p,500);if(!x.step)return q.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join(' ');const o=[];q.forEach((r,i)=>{if(i)o.push(X(r[0]).toFixed(1)+','+Y(q[i-1][1]).toFixed(1));o.push(X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1))});return o.join(' ')};
+  const grid=[0,1,2,3].map(i=>{const v=lo+pad+(hi-lo-pad*2)*i/3;return `<line x1="${L}" x2="${W-4}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".7"/><text x="${L-3}" y="${Y(v)+3}" text-anchor="end" font-size="9" fill="var(--muted)">${v.toFixed(1)}</text>`}).join('');
+  const lines=S.map(x=>`<polyline points="${path(x)}" fill="none" stroke="${x.c}" stroke-width="${x.step?1.6:1.9}"${x.step?' stroke-dasharray="5 3"':''} stroke-linejoin="round"/>`).join('');
+  const f=v=>v.toFixed(2)+'%',md=d=>+d.slice(5,7)+'/'+ +d.slice(8);
+  const cur=Object.fromEntries(S.map(x=>[x.k,x.p.at(-1)[1]]));
+  const leg=S.map(x=>`<div class="row between" style="font-size:12px;padding:2px 0"><span><u style="display:inline-block;width:18px;border-top:${x.step?'2px dashed':'3px solid'} ${x.c};vertical-align:middle;margin-right:6px"></u>${x.n}</span><b>${f(x.p.at(-1)[1])}</b></div>`).join('');
+  const gap=[['kr1y','krbase','한국'],['us3m','ffr','미국']].filter(([a,b])=>cur[a]!=null&&cur[b]!=null).map(([a,b,n])=>{const g=cur[a]-cur[b];return `<span class="${g>0?'up':g<0?'down':''}">${n} 시장−기준 ${g>0?'+':''}${g.toFixed(2)}%p</span>`}).join(' · ');
+  return `<div class="mini cmp"><div class="row between"><b>금리 비교 (시장금리 vs 기준금리)</b><small class="muted">${miniR==='all'?'전체':MINI_R.find(x=>x[0]===miniR)[1]} · ${md(last)}</small></div>
+    <div class="mc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:150px" aria-label="한국과 미국의 단기 시장금리와 기준금리 비교"><title>한국·미국 단기금리와 기준금리</title>${grid}${lines}</svg></div>
+    ${leg}<p class="muted" style="font-size:12px;margin:6px 0 0">${gap}${gap?' · ':''}점선은 기준금리예요. 시장금리가 기준금리보다 높으면 시장이 인상을, 낮으면 인하를 앞서 반영하는 편이에요.</p></div>`;
+}
 function minisHTML(){
-  const h=HIST.map(x=>miniHist(x[0])).join('');
+  const h=rateHTML()+HIST.map(x=>miniHist(x[0])).join('');
   const pick=`<label class="minipick"><button type="button" class="mahelp" data-ma>이평선 보는 법</button>추세 기간 <select id="miniSel" aria-label="추세 그래프 기간">${MINI_R.map(([v,t])=>`<option value="${v}"${v===miniR?' selected':''}>${t}</option>`).join('')}</select></label>`;
   return h?`${pick}<div class="minis">${h}</div>`:'';
 }

@@ -231,16 +231,82 @@ def m2(since=date.today() - timedelta(days=150)):
         f'&file_type=json&observation_start={since}&api_key={key}'))
     return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
 
+def ecos_code(table, name, fallback):
+    """ECOS 항목 목록에서 이름으로 항목 코드를 찾는다(코드를 외우지 않아도 되도록)."""
+    key = os.environ.get('ECOS_KEY', '').strip()
+    try:
+        j = json.loads(get(f'https://ecos.bok.or.kr/api/StatisticItemList/{key}/json/kr/1/300/{table}'))
+        rows = j['StatisticItemList']['row']
+        hit = [r for r in rows if r['ITEM_NAME'].replace(' ', '') == name] or [r for r in rows if name in r['ITEM_NAME'].replace(' ', '')]
+        return hit[0]['ITEM_CODE'] if hit else fallback
+    except Exception:
+        return fallback
+
+def ecos_series(table, code, since):
+    """ECOS 일별 값. 일별이 없는 표는 월별로 받는다."""
+    key = os.environ.get('ECOS_KEY', '').strip()
+    if not key:
+        raise RuntimeError('ECOS_KEY 없음')
+    for cyc, a, b, cut in (('D', f'{since:%Y%m%d}', f'{date.today():%Y%m%d}', 8), ('M', f'{since:%Y%m}', f'{date.today():%Y%m}', 6)):
+        try:
+            j = json.loads(get(f'https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/{table}/{cyc}/{a}/{b}/{code}'))
+            rows = j['StatisticSearch']['row']
+        except Exception:
+            continue
+        out = []
+        for r in rows:
+            t = r['TIME']
+            d = f'{t[:4]}-{t[4:6]}-{t[6:8]}' if cut == 8 else f'{t[:4]}-{t[4:6]}-01'
+            if r['DATA_VALUE'] not in ('', None):
+                out.append((d, float(r['DATA_VALUE'])))
+        if out:
+            return out
+    raise RuntimeError('ECOS 값 없음')
+
+def changes(s):
+    """정책금리는 값이 바뀐 날만 남긴다(파일 크기를 줄인다). 마지막 날은 항상 남긴다."""
+    s = sorted(s)
+    if not s:
+        return s
+    out = [s[0]]
+    for r in s[1:]:
+        if r[1] != out[-1][1]:
+            out.append(r)
+    if out[-1] != s[-1]:
+        out.append(s[-1])
+    return out
+
+def kr1y(since=SINCE):
+    return ecos_series('817Y002', ecos_code('817Y002', '국고채(1년)', '010190000'), since)
+
+def krbase(since=SINCE):
+    return changes(ecos_series('722Y001', ecos_code('722Y001', '한국은행기준금리', '0101000'), since))
+
+def fred_daily(series, since):
+    key = os.environ.get('FRED_KEY', '').strip()
+    if key:
+        j = json.loads(get(f'https://api.stlouisfed.org/fred/series/observations?series_id={series}'
+            f'&file_type=json&observation_start={since}&api_key={key}'))
+        return [(o['date'], float(o['value'])) for o in j['observations'] if o['value'] not in ('', '.')]
+    rows = list(csv.reader(io.StringIO(get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={since}', BROWSER, 30))))[1:]
+    return [(r[0], float(r[1])) for r in rows if len(r) > 1 and r[1] not in ('', '.')]
+
+def ffr(since=SINCE):
+    """미국 연방기금 실효금리(FRED DFF, 일별)."""
+    return changes(fred_daily('DFF', since))
+
 SOURCES = {'kospi': first(kospi, lambda s: yahoo('%5EKS11', s)), 'fx': fx, 'btc': btc,
            'gold': first(lambda s: yahoo('GC=F', s), lambda s: stooq('xauusd', s)),
            'dxy': first(lambda s: yahoo('DX-Y.NYB', s), lambda s: yahoo('DX=F', s)),
            'sp500': first(sp500, lambda s: yahoo('%5EGSPC', s)), 'nasdaq': first(nasdaq, lambda s: yahoo('%5EIXIC', s)),
            'us10': lambda since=SINCE: treasury('10 Yr', since),
-           'us2': lambda since=SINCE: treasury('2 Yr', since), 'm2': m2}
+           'us2': lambda since=SINCE: treasury('2 Yr', since), 'm2': m2,
+           'us3m': lambda since=SINCE: treasury('3 Mo', since), 'ffr': ffr, 'kr1y': kr1y, 'krbase': krbase}
 
 # 과거 데이터 시작일 (history.json)
 START = {'kospi': date(1980, 1, 4), 'fx': date(1999, 1, 4), 'btc': date(2015, 1, 1), 'gold': date(2000, 9, 1), 'dxy': date(1971, 1, 4), 'sp500': date(1990, 1, 2), 'nasdaq': date(1971, 2, 5),
-         'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2), 'm2': date(1990, 1, 1)}
+         'us10': date(1990, 1, 2), 'us2': date(1990, 1, 2), 'm2': date(1990, 1, 1),
+         'us3m': date(1990, 1, 2), 'ffr': date(1990, 1, 1), 'kr1y': date(2000, 10, 1), 'krbase': date(1999, 5, 6)}
 
 def gold_old():
     """1950~2000년 금값(달러/온스, 월간). 일별 자료가 있는 2000년 9월 이전만 쓴다."""
